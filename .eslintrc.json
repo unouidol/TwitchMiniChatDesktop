@@ -13,6 +13,9 @@
     "plugin:import/typescript"
   ],
   "parser": "@typescript-eslint/parser",
+  "rules": {
+    "@typescript-eslint/no-non-null-assertion": "error"
+  },
   "settings": {
     "import/resolver": {
       "typescript": {}

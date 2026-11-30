@@ -19,9 +19,8 @@ export class TmcUserColorService {
     if (request.usernames.length > 100 || !request.usernames.every(isTwitchLogin)) throw new Error('Invalid user color request.');
     const names = [...new Set(request.usernames)].sort();
     const key = `${session.profileId}:${createHash('sha256').update(`${session.userId}:${session.accessToken}`).digest('hex')}`;
-    let context = this.contexts.get(key);
-    if (!context) {
-      context = { colors: new Map(), cooldown: 0 };
+    const context = this.contexts.get(key) || { colors: new Map(), cooldown: 0 };
+    if (!this.contexts.has(key)) {
       this.contexts.set(key, context);
       while (this.contexts.size > 8) this.contexts.delete(this.contexts.keys().next().value);
     }
@@ -90,9 +89,11 @@ export class TmcUserColorService {
         if (!Array.isArray(result.data) || result.data.length !== byId.size) throw new Error('Invalid Twitch color list.');
         const seen = new Set<string>();
         for (const item of result.data) {
-          if (!object(item) || typeof item.user_id !== 'string' || !byId.has(item.user_id) || seen.has(item.user_id) ||
-              item.user_login !== byId.get(item.user_id) || (item.color !== '' && !readTwitchNameColor(item.color))) throw new Error('Invalid Twitch color metadata.');
-          resolved.set(byId.get(item.user_id), readTwitchNameColor(item.color) || null);
+          if (!object(item) || typeof item.user_id !== 'string') throw new Error('Invalid Twitch color metadata.');
+          const login = byId.get(item.user_id);
+          if (login === undefined || seen.has(item.user_id) || item.user_login !== login ||
+              (item.color !== '' && !readTwitchNameColor(item.color))) throw new Error('Invalid Twitch color metadata.');
+          resolved.set(login, readTwitchNameColor(item.color) || null);
           seen.add(item.user_id);
         }
       }

@@ -11,7 +11,9 @@ export class TmcPlayerDocument {
   private starting: Promise<void> | null = null;
   private closed = false;
   private origin: string | null = null;
-  private channel: string | null = null;
+  // url() validates and assigns the channel before it starts the server, so a
+  // request is only ever matched against a validated channel.
+  private channel = '';
 
   get source(): { origin: string; pathname: string } | null {
     return this.origin && !this.closed ? { origin: this.origin, pathname: this.pathname } : null;

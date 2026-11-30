@@ -775,8 +775,8 @@ does not satisfy an acceptance criterion. Local passes alone are not merge appro
 
 ### Remaining controls in this tree
 
-- TypeScript enables `noImplicitAny`, not the full `strict` family;
-  `skipLibCheck` skips declaration checking. Tighten these in focused changes.
+- TypeScript runs with `strict` (since the change after 1.1.2); `skipLibCheck`
+  still skips declaration checking.
 - ESLint enables browser and Node globals together; CJS coverage and process
   import-boundary enforcement need separate work.
 - No tracked `.gitattributes` or `.editorconfig` exists here. System

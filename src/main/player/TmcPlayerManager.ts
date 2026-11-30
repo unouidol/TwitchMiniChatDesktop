@@ -70,7 +70,7 @@ export class TmcPlayerManager {
         if (channelChanged) {
           const contents = this.contents;
           if (!contents) throw new Error('Player contents unavailable.');
-          let timer: ReturnType<typeof setTimeout>;
+          let timer: ReturnType<typeof setTimeout> | undefined;
           try {
             await Promise.race([contents.loadURL(url), new Promise<never>((_resolve, reject) => {
               timer = setTimeout(() => reject(new Error('Player load timed out.')), 15000);
@@ -158,6 +158,8 @@ export class TmcPlayerManager {
 
   private move(mode: TmcPlayerMode): void {
     if (!this.view || !this.owner || this.owner.isDestroyed()) throw new Error('Player window unavailable.');
+    // show() assigns the account session before it creates the view, and release() clears the view first.
+    if (!this.partition) throw new Error('Player session unavailable.');
     if (this.viewOwner && !this.viewOwner.isDestroyed()) this.viewOwner.contentView.removeChildView(this.view);
     this.viewOwner = null;
     if (mode === 'detached') {
@@ -221,11 +223,12 @@ export class TmcPlayerManager {
       if (this.viewOwner && !this.viewOwner.isDestroyed()) this.viewOwner.contentView.removeChildView(this.view);
       const contents = this.contents;
       if (contents && !contents.isDestroyed()) {
-        let timer: ReturnType<typeof setTimeout>;
-        let destroyed: () => void;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let resolveDestroyed = (): void => undefined;
+        const destroyed = (): void => resolveDestroyed();
         try {
           await new Promise<void>((resolve, reject) => {
-            destroyed = resolve;
+            resolveDestroyed = resolve;
             contents.once('destroyed', destroyed);
             timer = setTimeout(() => reject(new Error('Player destruction timed out.')), 2000);
             contents.close({ waitForBeforeUnload: false });

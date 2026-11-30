@@ -9,26 +9,10 @@ type LoginStep = 'intro' | 'opening' | 'code' | 'submitting';
 
 /** Owns the local login dialog for the lifetime of this renderer document. */
 export async function initializeAuthPanel(): Promise<void> {
-  const trigger = document.querySelector<HTMLButtonElement>('[data-tmc-auth-login]');
-  const dialog = document.querySelector<HTMLDialogElement>('[data-tmc-auth-dialog]');
-  const start = document.querySelector<HTMLButtonElement>('[data-tmc-auth-start]');
-  const haveCode = document.querySelector<HTMLButtonElement>('[data-tmc-auth-have-code]');
-  const close = document.querySelector<HTMLButtonElement>('[data-tmc-auth-close]');
-  const paste = document.querySelector<HTMLButtonElement>('[data-tmc-auth-paste]');
-  const restart = document.querySelector<HTMLButtonElement>('[data-tmc-auth-restart]');
-  const complete = document.querySelector<HTMLButtonElement>('[data-tmc-auth-finalize]');
-  const code = document.querySelector<HTMLInputElement>('[data-tmc-auth-code]');
-  const intro = document.querySelector<HTMLElement>('[data-tmc-auth-intro]');
-  const form = document.querySelector<HTMLFormElement>('[data-tmc-auth-code-step]');
-  const title = document.querySelector<HTMLElement>('[data-tmc-auth-title]');
-  const description = document.querySelector<HTMLElement>('[data-tmc-auth-description]');
-  const stepLabel = document.querySelector<HTMLElement>('[data-tmc-auth-step-label]');
-  const feedback = document.querySelector<HTMLElement>('[data-tmc-auth-feedback]');
-  const openError = document.querySelector<HTMLElement>('[data-tmc-auth-open-error]');
-  if (!trigger || !dialog || !start || !haveCode || !close || !paste || !restart || !complete ||
-      !code || !intro || !form || !title || !description || !stepLabel || !feedback || !openError) {
-    throw new Error('Login dialog markup is incomplete.');
-  }
+  const {
+    trigger, dialog, start, haveCode, close, paste, restart, complete,
+    code, intro, form, title, description, stepLabel, feedback, openError,
+  } = readLoginDialogMarkup();
   if (trigger.dataset.tmcAuthBound === 'true') return;
   trigger.dataset.tmcAuthBound = 'true';
   const lifetime = new AbortController();
@@ -240,4 +224,50 @@ async function startTwitchLogin(): Promise<StartTwitchLoginResult> {
 async function finalizeTwitchLogin(loginToken: string): Promise<FinalizeTwitchLoginResult> {
   if (window.tmc.auth.finalizeLoginToken) return window.tmc.auth.finalizeLoginToken(loginToken);
   return window.tmc.auth.finalizeTwitchLogin({ loginToken });
+}
+
+type LoginDialogMarkup = {
+  readonly trigger: HTMLButtonElement;
+  readonly dialog: HTMLDialogElement;
+  readonly start: HTMLButtonElement;
+  readonly haveCode: HTMLButtonElement;
+  readonly close: HTMLButtonElement;
+  readonly paste: HTMLButtonElement;
+  readonly restart: HTMLButtonElement;
+  readonly complete: HTMLButtonElement;
+  readonly code: HTMLInputElement;
+  readonly intro: HTMLElement;
+  readonly form: HTMLFormElement;
+  readonly title: HTMLElement;
+  readonly description: HTMLElement;
+  readonly stepLabel: HTMLElement;
+  readonly feedback: HTMLElement;
+  readonly openError: HTMLElement;
+};
+
+function readLoginDialogMarkup(): LoginDialogMarkup {
+  const trigger = document.querySelector<HTMLButtonElement>('[data-tmc-auth-login]');
+  const dialog = document.querySelector<HTMLDialogElement>('[data-tmc-auth-dialog]');
+  const start = document.querySelector<HTMLButtonElement>('[data-tmc-auth-start]');
+  const haveCode = document.querySelector<HTMLButtonElement>('[data-tmc-auth-have-code]');
+  const close = document.querySelector<HTMLButtonElement>('[data-tmc-auth-close]');
+  const paste = document.querySelector<HTMLButtonElement>('[data-tmc-auth-paste]');
+  const restart = document.querySelector<HTMLButtonElement>('[data-tmc-auth-restart]');
+  const complete = document.querySelector<HTMLButtonElement>('[data-tmc-auth-finalize]');
+  const code = document.querySelector<HTMLInputElement>('[data-tmc-auth-code]');
+  const intro = document.querySelector<HTMLElement>('[data-tmc-auth-intro]');
+  const form = document.querySelector<HTMLFormElement>('[data-tmc-auth-code-step]');
+  const title = document.querySelector<HTMLElement>('[data-tmc-auth-title]');
+  const description = document.querySelector<HTMLElement>('[data-tmc-auth-description]');
+  const stepLabel = document.querySelector<HTMLElement>('[data-tmc-auth-step-label]');
+  const feedback = document.querySelector<HTMLElement>('[data-tmc-auth-feedback]');
+  const openError = document.querySelector<HTMLElement>('[data-tmc-auth-open-error]');
+  if (!trigger || !dialog || !start || !haveCode || !close || !paste || !restart || !complete ||
+      !code || !intro || !form || !title || !description || !stepLabel || !feedback || !openError) {
+    throw new Error('Login dialog markup is incomplete.');
+  }
+  return {
+    trigger, dialog, start, haveCode, close, paste, restart, complete,
+    code, intro, form, title, description, stepLabel, feedback, openError,
+  };
 }
