@@ -160,6 +160,20 @@ native PCG views intact; controls report failures and keep the last saved choice
 Changing appearance notifies the existing scroll owner, preserving a reader's
 pause and keeping followers at the latest message. Listeners are removed on pagehide.
 
+`TmcChatScrollController` follows the latest message at most once per animation
+frame. Until 1.1.2 every appended row and every loaded badge image set
+`scrollTop = scrollHeight`, a full layout of up to 1000 rows each time; in a
+reproduction of a busy channel (400 history rows, 100 messages/s, CPU slowed 4x)
+that was 56% of renderer time and kept input waiting up to 1.3 s. Because scroll
+events then arrive a frame late, after rows have moved the bottom, a follower
+stops following only on the reader's own scrolling (wheel, touch, scroll keys or
+a pointer held on the list), not on a scroll event alone. Following repeats on
+the next frame until the height is stable. One `Intl.DateTimeFormat` serves all
+rows. The measurement and numbers are in the pull request that introduced this.
+`content-visibility: auto` on rows cut the remaining cost by a further 90% in the
+same reproduction, but rows outside the viewport then count as not displayed to
+WebDriver, which several E2E assertions rely on; it is left for a separate change.
+
 Chat replies reuse the existing IRC connection. Server UUID messages in live
 chat and history expose a Reply action; system messages and local echo IDs do
 not. The renderer owns one cancelable preview above the composer, scoped to the

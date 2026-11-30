@@ -21,6 +21,7 @@ import type {
 import type { TmcAccountChannelState } from '../../shared/channels/TmcAccountChannelModels';
 import { appendLocalMessage as appendLocalChatMessage } from './appendLocalMessage';
 import { renderHistoryMessages } from './renderHistoryMessages';
+import { formatChatTime } from './formatChatTime';
 import { TmcChatScrollController } from './TmcChatScrollController';
 
 /**
@@ -759,7 +760,7 @@ function appendLiveChatMessage(
   const timeElement = document.createElement('time');
   timeElement.className = 'tmc-message-time';
   timeElement.dateTime = new Date(message.timestampMs).toISOString();
-  timeElement.textContent = formatTime(message.timestampMs);
+  timeElement.textContent = formatChatTime(message.timestampMs);
 
   const authorElement = createChatAuthor(message.username, message.displayName || message.username, message.color);
 
@@ -938,12 +939,6 @@ function buildLiveMessageContentDedupKey(message: TmcLiveChatMessage): string {
   return `${channel}:${bucket}:${username}:${message.text}`;
 }
 
-function formatTime(timestampMs: number): string {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(timestampMs));
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {

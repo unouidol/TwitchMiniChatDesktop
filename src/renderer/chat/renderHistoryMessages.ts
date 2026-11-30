@@ -5,6 +5,7 @@ import { appendReplyControls } from './createReplyControls';
 import { createChatAuthor } from './createChatAuthor';
 import { markChatAttention } from './markChatAttention';
 import { createChatBadges } from './createChatBadges';
+import { formatChatTime } from './formatChatTime';
 
 /**
  * Replaces the temporary chat list with backend history messages.
@@ -48,7 +49,7 @@ function createHistoryMessageElement(message: TmcHistoryMessage): HTMLElement {
   const timeElement = document.createElement('time');
   timeElement.className = 'tmc-message-time';
   timeElement.dateTime = new Date(message.timestampMillis).toISOString();
-  timeElement.textContent = formatTime(message.timestampMillis);
+  timeElement.textContent = formatChatTime(message.timestampMillis);
 
   const authorElement = createChatAuthor(message.user, message.user, message.color);
 
@@ -59,14 +60,4 @@ function createHistoryMessageElement(message: TmcHistoryMessage): HTMLElement {
   markChatAttention(messageElement, message.attention);
 
   return messageElement;
-}
-
-/**
- * Formats a timestamp for compact local chat display.
- */
-function formatTime(timestampMillis: number): string {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(timestampMillis));
 }

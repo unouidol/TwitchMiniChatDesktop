@@ -487,6 +487,7 @@ button:focus-visible, summary:focus-visible, select:focus-visible {
   border-bottom: 1px solid rgba(55, 65, 81, 0.42);
 }
 
+
 .tmc-chat-appearance { padding: 12px; border-top: 1px solid #334155; font-size: 13px; }
 .tmc-chat-appearance summary { cursor: pointer; font-weight: 600; }
 .tmc-chat-appearance label { display: block; margin: 14px 0 6px; color: #cbd5e1; }
