@@ -42,6 +42,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Check for unused code and dependencies
+        run: npm run deadcode
+
   electron-e2e:
     name: Windows Electron account-removal E2E
     runs-on: windows-2025

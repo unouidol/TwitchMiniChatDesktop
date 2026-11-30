@@ -543,10 +543,12 @@ not change selection or general session restoration.
 using persistent browser partitions per profile. Browser cookies and the OAuth
 tokens used by chat are separate authentication mechanisms.
 
-`TmcPcgSessionHoldManager` separately tracks account/channel session metadata
-with grace periods and capacity limits. Its lifecycle callbacks are not yet
-connected to ownership of the real views. Its status must not be treated as
-proof that an actual panel was retained or disposed.
+Until 1.1.2 a `TmcPcgSessionHoldManager` tracked account/channel "hold"
+metadata with grace periods and capacity limits, exposed through three IPC
+channels and a renderer session panel. It was never connected to the real
+views and its renderer panel was never wired, so it described a retention
+that did not exist; it was removed together with its IPC channels when
+`retainedViews` became the actual retention.
 
 Product requirement: PCG panels remain loaded when switching accounts. Selection
 must not automatically close, expire, or evict a panel. Since 1.1.2

@@ -41,7 +41,7 @@ function alive(pid) {
   }
 }
 
-export async function stopOwnedElectron(pid, root, electronPath) {
+async function stopOwnedElectron(pid, root, electronPath) {
   assert.ok(Number.isSafeInteger(pid) && pid > 0, 'Invalid owned Electron PID');
   if (!alive(pid)) return;
   const info = JSON.parse(execFileSync('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command',

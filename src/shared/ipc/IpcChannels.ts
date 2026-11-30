@@ -190,21 +190,6 @@ export const TMC_IPC_CHANNELS = {
   PCG_SIGN_OUT_TWITCH: 'tmc:pcg:sign-out-twitch',
 
   /**
-   * Reads the current PCG session hold manager status.
-   */
-  PCG_GET_SESSION_STATUS: 'tmc:pcg:get-session-status',
-
-  /**
-   * Activates or restores the PCG session for one account/channel key.
-   */
-  PCG_ACTIVATE_SESSION: 'tmc:pcg:activate-session',
-
-  /**
-   * Moves the current PCG session into the hold grace window.
-   */
-  PCG_HOLD_ACTIVE_SESSION: 'tmc:pcg:hold-active-session',
-
-  /**
    * Emits a live Twitch chat message to subscribed renderer code.
    */
   CHAT_LIVE_MESSAGE: 'tmc:chat:live-message',
@@ -214,9 +199,3 @@ export const TMC_IPC_CHANNELS = {
    */
   CHAT_STATUS_CHANGED: 'tmc:chat:status-changed',
 } as const;
-
-/**
- * Union type of all supported TMC Inter-Process Communication channel names.
- */
-export type TmcIpcChannel =
-  (typeof TMC_IPC_CHANNELS)[keyof typeof TMC_IPC_CHANNELS];

@@ -11,7 +11,6 @@ import {
   TmcSecureAuthSessionStore,
   type TmcSecureDesktopAuthSession,
 } from '../auth/TmcSecureAuthSessionStore';
-import { TmcPcgSessionHoldManager } from '../pcg/TmcPcgSessionHoldManager';
 import { TmcPcgSessionManager } from '../pcg/TmcPcgSessionManager';
 import { TMC_IPC_CHANNELS } from '../../shared/ipc/IpcChannels';
 import { registerAccountIpcHandlers } from './registerAccountIpcHandlers';
@@ -59,7 +58,6 @@ export async function registerIpcHandlers(
 
   const accountChannelStore = new TmcAccountChannelStore(app.getPath('userData'));
   const webSessions = new TmcTwitchWebSessions(() => accountRegistry.listAccounts().accounts.map((account) => account.profileId));
-  const pcgSessionHoldManager = new TmcPcgSessionHoldManager();
   const pcgSessionManager = new TmcPcgSessionManager(runtimeConfig, (status) => {
     broadcastToWindows(TMC_IPC_CHANNELS.PCG_STATUS_CHANGED, status);
   }, webSessions);
@@ -111,7 +109,6 @@ export async function registerIpcHandlers(
   );
   registerPcgIpcHandlers({
     pcgSessionManager,
-    pcgSessionHoldManager,
     accountRegistry,
     accountChannelStore,
     twitchWebSignOut,

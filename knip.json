@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["tests/e2e/bootstrap.ts", "tests/e2e/network-guards.ts", "tests/e2e/network-probe.ts"],
+  "project": ["src/**/*.ts", "tests/**/*.{ts,mjs,cjs}", "*.{ts,mjs,cjs}"],
+  "ignore": [".verify-*/**"],
+  "ignoreBinaries": ["pwsh.exe"],
+  "tags": ["-testseam"]
+}

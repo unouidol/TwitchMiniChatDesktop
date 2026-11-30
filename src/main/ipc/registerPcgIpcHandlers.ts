@@ -5,14 +5,9 @@ import type {
   TmcPcgBoundsRequest,
   TmcPcgStatus,
 } from '../../shared/pcg/TmcPcgModels';
-import type {
-  TmcPcgActivateSessionRequest,
-  TmcPcgSessionStatus,
-} from '../../shared/pcg/TmcPcgSessionModels';
 import { TMC_IPC_CHANNELS } from '../../shared/ipc/IpcChannels';
 import type { TmcAccountSessionRegistry } from '../accounts/TmcAccountSessionRegistry';
 import type { TmcAccountChannelStore } from '../channels/TmcAccountChannelStore';
-import type { TmcPcgSessionHoldManager } from '../pcg/TmcPcgSessionHoldManager';
 import type { TmcPcgSessionManager } from '../pcg/TmcPcgSessionManager';
 import type { TmcTwitchWebSignOut } from '../web/TmcTwitchWebSignOut';
 import { assertLocalRenderer } from './assertLocalRenderer';
@@ -24,7 +19,6 @@ export function registerPcgIpcHandlers(options: {
   readonly pcgSessionManager: TmcPcgSessionManager;
   readonly accountRegistry: TmcAccountSessionRegistry;
   readonly accountChannelStore: TmcAccountChannelStore;
-  readonly pcgSessionHoldManager?: TmcPcgSessionHoldManager;
   readonly twitchWebSignOut: TmcTwitchWebSignOut;
 }): void {
   let rendererSender: WebContents | null = null;
@@ -136,44 +130,6 @@ export function registerPcgIpcHandlers(options: {
       await options.twitchWebSignOut.signOut(profileId);
 
       return options.pcgSessionManager.getStatus();
-    },
-  );
-
-  if (options.pcgSessionHoldManager) {
-    registerLegacyHoldIpcHandlers(options.pcgSessionHoldManager);
-  }
-}
-
-function registerLegacyHoldIpcHandlers(
-  pcgSessionHoldManager: TmcPcgSessionHoldManager,
-): void {
-  ipcMain.handle(
-    TMC_IPC_CHANNELS.PCG_GET_SESSION_STATUS,
-    async (event: IpcMainInvokeEvent): Promise<TmcPcgSessionStatus> => {
-      assertLocalRenderer(event);
-      return pcgSessionHoldManager.getStatus();
-    },
-  );
-
-  ipcMain.handle(
-    TMC_IPC_CHANNELS.PCG_ACTIVATE_SESSION,
-    async (
-      event,
-      request: TmcPcgActivateSessionRequest,
-    ): Promise<TmcPcgSessionStatus> => {
-      assertLocalRenderer(event);
-      return pcgSessionHoldManager.activateSession(
-        request.profileId,
-        request.channel,
-      );
-    },
-  );
-
-  ipcMain.handle(
-    TMC_IPC_CHANNELS.PCG_HOLD_ACTIVE_SESSION,
-    async (event: IpcMainInvokeEvent): Promise<TmcPcgSessionStatus> => {
-      assertLocalRenderer(event);
-      return pcgSessionHoldManager.holdActiveSession();
     },
   );
 }

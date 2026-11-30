@@ -8,7 +8,7 @@ import { twitchEmoteImageUrl, type TmcMessageFragment } from '../../shared/chat/
 type RecordValue = Record<string, unknown>;
 const record = (value: unknown): value is RecordValue => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const string = (value: unknown): string => typeof value === 'string' ? value : '';
-export class TmcEmoteCatalogError extends Error {
+class TmcEmoteCatalogError extends Error {
   constructor(readonly reason: 'unavailable' | 'invalid-response' | 'http' | 'stale', readonly status?: number) {
     super('The emote catalog could not be loaded. Please try again.');
     this.name = 'TmcEmoteCatalogError';

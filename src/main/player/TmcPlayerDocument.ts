@@ -2,7 +2,7 @@ import http, { type Server } from 'node:http';
 import { randomBytes } from 'node:crypto';
 
 // Only this external frame origin is substituted by the isolated synthetic build.
-export const TWITCH_PLAYER_FRAME_ORIGIN = 'https://player.twitch.tv';
+const TWITCH_PLAYER_FRAME_ORIGIN = 'https://player.twitch.tv';
 
 /** One ephemeral loopback document, with no credentials, scripts or privileged API. */
 export class TmcPlayerDocument {

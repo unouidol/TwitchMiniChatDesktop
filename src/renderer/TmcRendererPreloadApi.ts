@@ -44,10 +44,6 @@ import type {
   TmcPcgBoundsRequest,
   TmcPcgStatus,
 } from '../shared/pcg/TmcPcgModels';
-import type {
-  TmcPcgActivateSessionRequest,
-  TmcPcgSessionStatus,
-} from '../shared/pcg/TmcPcgSessionModels';
 
 /**
  * Renderer-side view of the safe preload bridge.
@@ -187,10 +183,5 @@ export type TmcRendererPreloadApi = {
     readonly onStatusChanged: (
       callback: (status: TmcPcgStatus) => void,
     ) => () => void;
-    readonly getSessionStatus: () => Promise<TmcPcgSessionStatus>;
-    readonly activateSession: (
-      request: TmcPcgActivateSessionRequest,
-    ) => Promise<TmcPcgSessionStatus>;
-    readonly holdActiveSession: () => Promise<TmcPcgSessionStatus>;
   };
 };
