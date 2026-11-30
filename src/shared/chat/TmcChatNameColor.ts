@@ -10,6 +10,6 @@ export function chatNameColor(username: string, color?: string): string {
   const supplied = readTwitchNameColor(color);
   if (supplied) return supplied;
   let hash = 0;
-  for (const character of username.trim().toLowerCase()) hash = (Math.imul(hash, 31) + character.codePointAt(0)) >>> 0;
+  for (const character of username.trim().toLowerCase()) hash = (Math.imul(hash, 31) + (character.codePointAt(0) ?? 0)) >>> 0;
   return FALLBACK_COLORS[hash % FALLBACK_COLORS.length];
 }

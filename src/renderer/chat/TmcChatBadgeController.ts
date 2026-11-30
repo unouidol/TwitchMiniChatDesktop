@@ -48,7 +48,7 @@ export class TmcChatBadgeController {
     for (const container of this.containers) {
       if (!container.isConnected) continue;
       for (const slot of container.querySelectorAll<HTMLElement>('[data-tmc-badge]')) {
-        const badge = definitions.get(slot.dataset.tmcBadge);
+        const badge = definitions.get(slot.dataset.tmcBadge ?? '');
         if (!badge || !isTwitchBadgeImage(badge.imageUrl)) continue;
         if (slot.childElementCount) continue;
         const image = document.createElement('img');

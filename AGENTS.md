@@ -14,7 +14,10 @@ These instructions apply to the entire Electron/TypeScript repository.
 - Keep business decisions in main-process services, IPC handlers thin, DOM work
   in the renderer, and shared contracts in `src/shared`. Update callers together.
 - Validate untrusted input. Do not conceal mismatches with `any`, unsafe casts,
-  TypeScript suppressions, or blanket lint disables.
+  non-null assertions, TypeScript suppressions, or blanket lint disables.
+  TypeScript runs in `strict` mode: when a value cannot be null, make the type
+  say so (narrowed locals, a typed reader that throws on missing markup)
+  instead of a fallback that hides a missing value. Lint rejects `!` assertions.
 
 ## Account, security, and lifecycle invariants
 

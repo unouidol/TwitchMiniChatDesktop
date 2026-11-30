@@ -22,6 +22,8 @@ export function linkifyChatText(text: string, limit = 100): readonly TmcChatText
   for (const match of text.matchAll(/https?:\/\/[^\s<>"`]+/giu)) {
     if (count >= cap) break;
     const start = match.index;
+    // matchAll always reports an index; the standard library types it as optional.
+    if (start === undefined) throw new Error('Link match without a position.');
     if (start && /[\p{L}\p{N}_@]/u.test(text[start - 1])) continue;
     const raw = match[0];
     if (raw.length > 4096) continue;
@@ -34,8 +36,9 @@ export function linkifyChatText(text: string, limit = 100): readonly TmcChatText
       const last = raw[end - 1];
       if (/[.,!?;:']/u.test(last)) { end--; continue; }
       const open = CLOSING_BRACKETS.get(last);
-      if (open && (counts.get(last) || 0) > (counts.get(open) || 0)) {
-        counts.set(last, counts.get(last) - 1);
+      const closing = counts.get(last) || 0;
+      if (open && closing > (counts.get(open) || 0)) {
+        counts.set(last, closing - 1);
         end--;
         continue;
       }
