@@ -50,10 +50,14 @@ These instructions apply to the entire Electron/TypeScript repository.
   test reads it directly.
 - Run `npm run test:e2e` for the Windows synthetic Electron UI/restart scenario.
   Keep its marked temp profile and local-only transports isolated; it is not a
-  real-login or packaged-release test. The separate Windows E2E job is configured;
-  hosted run 44054285201 passed quality checks and the full E2E scenario at
-  `01ee0beea53d538ca5a87d3bddb2ee9010e0dfb1`, including native short-TEMP
-  coverage. Later changes need their own hosted result before claiming CI success.
+  real-login or packaged-release test. Every change needs its own hosted result
+  on its final commit before claiming CI success; an older run proves nothing
+  about later commits.
+- Visible state is not a completed operation. A test, or code that hands control
+  to the next step, waits for the operation's own completion signal (a resolved
+  promise, a status field written when the work finished), not for a button or
+  label that changes when the work starts. Racing a restore against an unfinished
+  sign-out produced a false failure that took three diagnostic runs to explain.
 - Preserve temporary storage, synthetic sessions, HTTP substitutes, and the
   real-WebSocket guard. Do not launch authenticated services for automated tests.
   Add focused behavior coverage for auth, isolation, persistence, and lifecycle.
@@ -70,6 +74,16 @@ These instructions apply to the entire Electron/TypeScript repository.
   unperformed acceptance check; local passes do not prove hosted CI or real login.
 - Follow the delegated Git authority below. Release publication and repository
   settings changes still require explicit authorization.
+- Releases go through `.github/workflows/release.yml` (build one commit into a
+  draft with checksums) and `.github/workflows/publish-release.yml` (publish the
+  draft after review in the `release` environment). Do not build release assets
+  locally or upload them by hand; see `docs/windows-local-package.md`.
+
+## Language
+
+- Code, comments, identifiers, user-visible text, commit messages, PR titles and
+  descriptions, and repository documentation are in English. Quote on-screen
+  labels and log lines verbatim, in backticks.
 
 ## Git ownership and repository maintenance
 
@@ -114,6 +128,23 @@ These instructions apply to the entire Electron/TypeScript repository.
   and outstanding work accurately; never claim a clean tree without checking.
 - Use the [Git workflow in CONTRIBUTING.md](CONTRIBUTING.md#git-workflow) for the
   operating sequence and official reference material.
+
+## Rules and the checks that enforce them
+
+A rule without a check is a request. When adding a rule, add or name its check;
+when a check is removed, the rule becomes advisory and must say so.
+
+| Rule | Enforced by |
+| --- | --- |
+| Node 24.22.3 / npm 11.19.1 | `engines` + `engine-strict` in `.npmrc`; CI setup-node and runtime check |
+| No `any`, suppressions, `!` assertions; strict types | `tsc` with `strict`; ESLint recommended + `no-non-null-assertion` |
+| No code without callers; declared dependencies | `npm run deadcode` (knip) in the quality job |
+| IPC handlers validate the sender | `tests/ipc-sender-validation.test.cjs` registers every handler |
+| PCG panels kept one per account, none leaked | `tests/e2e/memory.mjs` in the Windows E2E job |
+| Chat rows bounded | `tests/e2e/chat-cap.mjs` and `tests/chat-search.test.cjs` |
+| Release only from a reviewed draft of a `main` commit | `publish-release.yml` gate and checks |
+| Tokens never reach the renderer, logs or fixtures | review only (no automated check) |
+| Language, comments, documentation accuracy | review only |
 
 ## Review findings
 
