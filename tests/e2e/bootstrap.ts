@@ -47,6 +47,7 @@ shell.openExternal = async (target: string): Promise<void> => {
   }
   assert.equal(url.origin, backend.origin);
   assert.equal(url.pathname, '/oauth/start');
+  assert.equal(url.searchParams.get('feature'), 'emotes', 'Login asks for the emote scope');
   const nativePanels = BrowserWindow.getAllWindows().flatMap((window) => window.contentView.children);
   assert.ok(nativePanels.length > 0, 'The embedded PCG view must exist while login is open');
   for (const panel of nativePanels) {

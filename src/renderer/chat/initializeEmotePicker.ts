@@ -108,7 +108,7 @@ export function initializeEmotePicker(getChannel: () => string | null, onLayoutC
     }
     grid.scrollTop = scrollTop;
     const permission = !catalog.personalPermission
-      ? 'Personal emotes are not enabled by your current sign-in. Global emotes are available. ' : '';
+      ? 'Channel and personal emotes are not enabled by your current sign-in. Sign in again with this account to enable them. Global emotes are available. ' : '';
     const storage = catalog.favoritesSaveFailed ? 'Favorites could not be loaded or saved. Messages can still be sent. ' : '';
     notice.textContent = storage + permission + (total > 300 ? `Showing 300 of ${total}. Search to narrow the list.` : '');
     notice.hidden = !notice.textContent;
