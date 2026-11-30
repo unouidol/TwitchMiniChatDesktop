@@ -101,3 +101,18 @@ test('pruned rows leave the index: no longer matched, revealed or counted, and t
   controller.forget(new Set([row('unknown')]));
   assert.match(controls.get('[data-tmc-search-scope]').textContent, /^2 recent/);
 });
+
+test('character-limit eviction keeps the newest entry, even one that alone fills the limit', (context) => {
+  const { controller, controls, search } = setup(context);
+  const big = row('big'); const full = row('full'); const last = row('last');
+  controller.add(big, 'a', 'y'.repeat(1_500_000));
+  // 'b' + '\n' + text is exactly the 2,000,000-character limit.
+  controller.add(full, 'b', 'z'.repeat(2_000_000 - 2));
+  controls.get('[data-tmc-search-toggle]').dispatchEvent(new Event('click'));
+  search('yyy'); assert.equal(big.classes.has('tmc-search-match'), false);
+  search('zzz'); assert.equal(full.classes.has('tmc-search-match'), true);
+  controller.add(last, 'c', 'tail');
+  search('zzz'); assert.equal(full.classes.has('tmc-search-match'), false);
+  search('tail'); assert.equal(last.classes.has('tmc-search-match'), true);
+  assert.match(controls.get('[data-tmc-search-status]').textContent, /1 matches/);
+});

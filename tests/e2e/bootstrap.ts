@@ -95,8 +95,9 @@ const guards = installNetworkGuards({
   evidencePath: path.join(root, `${phase}-network.json`),
   fail,
   playerSource: () => {
-    const source = playerService?.source;
-    return source ? { ...source, channel: playerService.getStatus().channel } : null;
+    const service = playerService;
+    const source = service?.source;
+    return service && source ? { ...source, channel: service.getStatus().channel } : null;
   },
 });
 

@@ -7,7 +7,8 @@ export class TmcChatNameColorController {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly attempted = new Set<string>();
   private readonly inFlightNames = new Set<string>();
-  private readonly authors = new Set<HTMLElement>();
+  /** Waiting author elements, each with the validated login it was scheduled for. */
+  private readonly authors = new Map<HTMLElement, string>();
   private readonly known = new Map<string, { color: string; provided: boolean }>();
   private revision = 0;
   private inFlight = false;
@@ -38,10 +39,10 @@ export class TmcChatNameColorController {
       else {
         const known = this.known.get(username);
         if (known) this.apply(author, known.color);
-        else if (isTwitchLogin(username) && (!this.attempted.has(username) || this.inFlightNames.has(username))) this.authors.add(author);
+        else if (isTwitchLogin(username) && (!this.attempted.has(username) || this.inFlightNames.has(username))) this.authors.set(author, username);
       }
     }
-    while (this.authors.size > 1000) this.authors.delete(this.authors.values().next().value);
+    while (this.authors.size > 1000) this.authors.delete(this.authors.keys().next().value);
     if (this.timer !== null || !this.authors.size) return;
     this.timer = setTimeout(() => {
       this.timer = null;
@@ -69,10 +70,10 @@ export class TmcChatNameColorController {
   }
 
   private reuseKnown(): void {
-    for (const author of this.authors) {
-      const known = this.known.get(author.dataset.tmcAuthorLogin);
+    for (const [author, login] of this.authors) {
+      const known = this.known.get(login);
       if (known) this.apply(author, known.color);
-      if (!author.isConnected || known || (this.attempted.has(author.dataset.tmcAuthorLogin) && !this.inFlightNames.has(author.dataset.tmcAuthorLogin))) this.authors.delete(author);
+      if (!author.isConnected || known || (this.attempted.has(login) && !this.inFlightNames.has(login))) this.authors.delete(author);
     }
   }
 
@@ -81,7 +82,7 @@ export class TmcChatNameColorController {
     const channel = this.getChannel();
     if (this.disposed || !profileId || !channel) return;
     this.reuseKnown();
-    const names = [...new Set([...this.authors].map((author) => author.dataset.tmcAuthorLogin))].slice(0, Math.min(100, 1000 - this.attempted.size));
+    const names = [...new Set(this.authors.values())].slice(0, Math.min(100, 1000 - this.attempted.size));
     if (!names.length) return;
     const revision = this.revision;
     names.forEach((name) => { this.attempted.add(name); this.inFlightNames.add(name); });

@@ -47,8 +47,10 @@ export class TmcChatSearchController {
     const entry = { row, text: content };
     this.entries.push(entry);
     this.characters += content.length;
+    // The new entry alone fits MAX_CHARACTERS, so the loop stops before emptying the list.
     while (this.entries.length > MAX_ROWS || this.characters > MAX_CHARACTERS) {
       const removed = this.entries.shift();
+      if (!removed) throw new Error('Chat search index invariant broken: limits exceeded with no entries.');
       this.characters -= removed.text.length;
       removed.row.classList.remove('tmc-search-match', 'tmc-search-current');
       const selected = this.matches[this.position];
