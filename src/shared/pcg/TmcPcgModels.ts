@@ -16,15 +16,15 @@ export type TmcPcgSessionKey = {
 /**
  * Renderer-safe PCG panel status state.
  */
-export type TmcPcgStatusState = 'empty' | 'loading' | 'active' | 'error';
+type TmcPcgStatusState = 'empty' | 'loading' | 'active' | 'error';
 
 /**
  * Visual placement for the current PCG surface.
  */
-export type TmcPcgDisplayMode = 'embedded' | 'detached';
+type TmcPcgDisplayMode = 'embedded' | 'detached';
 
 /** Local Twitch browser-session evidence, not extension authorization/provider validation. */
-export type TmcPcgTwitchAuth = 'unknown' | 'signed-out' | 'session-present';
+type TmcPcgTwitchAuth = 'unknown' | 'signed-out' | 'session-present';
 
 /**
  * Renderer-safe PCG panel status.

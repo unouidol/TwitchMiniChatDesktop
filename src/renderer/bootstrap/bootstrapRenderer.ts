@@ -11,7 +11,6 @@ import { initializeChatAppearance } from '../chat/initializeChatAppearance';
 import { initializeLivePlayer } from '../player/initializeLivePlayer';
 import { initializeWelcome } from '../welcome/initializeWelcome';
 import type { TmcRendererPreloadApi } from '../TmcRendererPreloadApi';
-//import { initializePcgSessionPanel } from '../pcg/initializePcgSessionPanel';
 
 /**
  * Initializes the local TMC Desktop renderer.
@@ -25,7 +24,6 @@ export async function bootstrapRenderer(): Promise<void> {
   const messageInput = document.querySelector<HTMLInputElement>('#messageInput');
   const channelInput = document.querySelector<HTMLInputElement>('#channelInput');
   const channelForm = document.querySelector<HTMLFormElement>('#channelForm');
-  //const pcgSessionPanel = initializePcgSessionPanel(tmc);
   const loadHistoryButton =
     document.querySelector<HTMLButtonElement>('#loadHistoryButton');
   const inputHistoryController = messageInput
@@ -35,7 +33,6 @@ export async function bootstrapRenderer(): Promise<void> {
     tmc,
     channelInput,
     loadHistoryButton,
-    //pcgSessionPanel,
   });
   const appearance = initializeChatAppearance(tmc, () => chatController.notifyViewportChanged());
   window.addEventListener('pagehide', () => appearance.dispose(), { once: true });

@@ -888,7 +888,7 @@ type TmcPcgAuthPopupOptions = {
 /**
  * Builds the configured PCG extension URL for a channel.
  */
-export function buildPcgExtensionUrl(
+function buildPcgExtensionUrl(
   config: TmcRuntimeConfig,
   channel: string,
 ): string | null {

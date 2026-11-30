@@ -18,7 +18,6 @@ import type {
   TmcChatLiveStatus,
   TmcLiveChatMessage,
 } from '../../shared/chat/TmcChatModels';
-import type { TmcPcgSessionPanelController } from '../pcg/initializePcgSessionPanel';
 import type { TmcAccountChannelState } from '../../shared/channels/TmcAccountChannelModels';
 import { appendLocalMessage as appendLocalChatMessage } from './appendLocalMessage';
 import { renderHistoryMessages } from './renderHistoryMessages';
@@ -78,10 +77,6 @@ export type TmcChannelChatControllerOptions = {
    */
   readonly loadHistoryButton?: HTMLButtonElement | null;
 
-  /**
-   * Optional PCG session status controller for passive hold/restore updates.
-   */
-  readonly pcgSessionPanel?: TmcPcgSessionPanelController | null;
 };
 
 type ChannelSidebarControls = {
@@ -97,7 +92,6 @@ export class TmcChannelChatController {
   private readonly loadHistoryButton: HTMLButtonElement | null;
   private readonly favoriteToggleButton: HTMLButtonElement | null;
   private readonly liveStatusElement: HTMLElement | null;
-  private readonly pcgSessionPanel: TmcPcgSessionPanelController | null;
   private readonly scrollController: TmcChatScrollController | null;
   private readonly nameColorController: TmcChatNameColorController;
   private readonly badgeController: TmcChatBadgeController;
@@ -155,7 +149,6 @@ export class TmcChannelChatController {
     this.mentionButton?.addEventListener('click', this.handleNextMention);
     this.renderMentionCount();
     this.loadHistoryButton = options.loadHistoryButton || null;
-    this.pcgSessionPanel = options.pcgSessionPanel || null;
     this.liveStatusElement = document.querySelector<HTMLElement>(
       '[data-tmc-live-status]',
     );
@@ -306,9 +299,6 @@ export class TmcChannelChatController {
       to: normalizedChannel,
     });
 
-    await this.holdPcgSessionForChannelChange(generation);
-    if (!this.isCurrentGeneration(generation)) return;
-
     this.setRefreshDisabled(true);
     this.scrollController?.resetForContextChange();
     clearChatList();
@@ -335,13 +325,6 @@ export class TmcChannelChatController {
       }
 
       this.renderAccountChannelState(channelStateResult.state);
-      await this.activatePcgSessionForChannel(
-        channelStateResult.state.profileId,
-        normalizedChannel,
-        generation,
-      );
-
-      if (!this.isCurrentGeneration(generation)) return;
       const result = await this.tmc.backend.loadHistory({
         channel: normalizedChannel,
         seconds: HISTORY_WINDOW_SECONDS,
@@ -383,40 +366,6 @@ export class TmcChannelChatController {
   private appendLocalMessage(author: string, text: string): void {
     appendLocalChatMessage(author, text, this.scrollController);
     this.pruneChatRows();
-  }
-
-  private async holdPcgSessionForChannelChange(generation: number): Promise<void> {
-    if (!this.pcgSessionPanel) {
-      return;
-    }
-
-    try {
-      await this.pcgSessionPanel.holdActiveSession();
-    } catch (error) {
-      if (this.isCurrentGeneration(generation)) {
-        this.appendLocalMessage('system', `PCG hold failed: ${getErrorMessage(error)}`);
-      }
-    }
-  }
-
-  private async activatePcgSessionForChannel(
-    profileId: string,
-    channel: string,
-    generation: number,
-  ): Promise<void> {
-    if (!this.pcgSessionPanel || !this.isCurrentGeneration(generation)) {
-      return;
-    }
-
-    this.pcgSessionPanel.renderLoading(profileId, channel);
-
-    try {
-      await this.pcgSessionPanel.activateSession(profileId, channel);
-    } catch (error) {
-      if (this.isCurrentGeneration(generation)) {
-        this.appendLocalMessage('system', `PCG activation failed: ${getErrorMessage(error)}`);
-      }
-    }
   }
 
   private async switchToActiveAccountChannel(): Promise<void> {

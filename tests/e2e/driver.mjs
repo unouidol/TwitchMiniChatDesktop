@@ -22,7 +22,7 @@ export async function exportDriverEnvironment(binaryPath, environmentFile) {
   await fs.appendFile(environmentFile, `TMC_E2E_DRIVER_PATH=${binaryPath}\n`, 'utf8');
 }
 
-export function verifyDriverVersion(driverOutput) {
+function verifyDriverVersion(driverOutput) {
   assert.equal(driverOutput.match(/^ChromeDriver (\d+\.\d+\.\d+\.\d+)\b/)?.[1], provenance.driverVersion,
     'Unexpected ChromeDriver version');
 }

@@ -1,6 +1,7 @@
+/** @testseam Read by tests/welcome.test.cjs through the compiled test build. */
 export const TMC_DESKTOP_RELEASE_API = 'https://api.github.com/repos/unouidol/TwitchMiniChatDesktop/releases/latest';
-export const TMC_DESKTOP_RELEASE_BASE = 'https://github.com/unouidol/TwitchMiniChatDesktop/releases';
-export const TMC_DESKTOP_ASSET = 'TMC-desktop-Setup.exe';
+const TMC_DESKTOP_RELEASE_BASE = 'https://github.com/unouidol/TwitchMiniChatDesktop/releases';
+const TMC_DESKTOP_ASSET = 'TMC-desktop-Setup.exe';
 export type DesktopRelease = { version: string; downloadUrl: string };
 
 export function stableVersion(value: unknown): number[] | null {
@@ -16,6 +17,7 @@ export function isNewerRelease(latest: string, installed: string): boolean {
   for (let index = 0; index < 3; index++) if (release[index] !== current[index]) return release[index] > current[index];
   return !!match[2];
 }
+/** @testseam Read by tests/welcome.test.cjs through the compiled test build. */
 export function parseDesktopRelease(value: unknown): DesktopRelease {
   if (!value || typeof value !== 'object' || !('tag_name' in value) || !stableVersion(value.tag_name) ||
     !('draft' in value) || value.draft !== false || !('prerelease' in value) || value.prerelease !== false ||

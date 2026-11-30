@@ -40,8 +40,14 @@ These instructions apply to the entire Electron/TypeScript repository.
 
 - Use Node 24.22.3 and bundled npm 11.19.1 (`.nvmrc`; `engines` with
   `engine-strict` makes `npm ci` refuse other versions). Run `npm test`,
-  `npm run typecheck`, `npm run lint`, and `git diff --check` as appropriate.
-  Lint enforces zero warnings and unused-disable errors, but excludes CJS tests.
+  `npm run typecheck`, `npm run lint`, `npm run deadcode`, and `git diff --check`
+  as appropriate. Lint enforces zero warnings and unused-disable errors, but
+  excludes CJS tests.
+- Delete code without callers instead of commenting it out or keeping it for
+  later; tests are not callers. `npm run deadcode` (knip) fails on unused files,
+  exports, and dependencies. It cannot see the CJS tests, which load the compiled
+  build: mark an export `@testseam` only when production code also uses it and a
+  test reads it directly.
 - Run `npm run test:e2e` for the Windows synthetic Electron UI/restart scenario.
   Keep its marked temp profile and local-only transports isolated; it is not a
   real-login or packaged-release test. The separate Windows E2E job is configured;

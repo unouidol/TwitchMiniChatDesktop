@@ -46,10 +46,6 @@ import type {
   TmcPcgStatus,
 } from '../shared/pcg/TmcPcgModels';
 import type {
-  TmcPcgActivateSessionRequest,
-  TmcPcgSessionStatus,
-} from '../shared/pcg/TmcPcgSessionModels';
-import type {
   SetCurrentChannelRequest,
   TmcDesktopSettings,
   TmcChatAppearance,
@@ -58,7 +54,7 @@ import type {
 /**
  * Authentication API exposed to the local renderer through the safe preload bridge.
  */
-export type TmcAuthPreloadApi = {
+type TmcAuthPreloadApi = {
   /**
    * Reads the current authentication status.
    */
@@ -101,7 +97,7 @@ export type TmcAuthPreloadApi = {
 /**
  * Account API exposed to the local renderer through the safe preload bridge.
  */
-export type TmcAccountsPreloadApi = {
+type TmcAccountsPreloadApi = {
   /**
    * Lists locally saved desktop accounts without exposing secrets.
    */
@@ -130,7 +126,7 @@ export type TmcAccountsPreloadApi = {
 /**
  * Per-account channel API exposed to the local renderer.
  */
-export type TmcAccountChannelsPreloadApi = {
+type TmcAccountChannelsPreloadApi = {
   /**
    * Reads last/recent/favorite channels for the active account.
    */
@@ -161,7 +157,7 @@ export type TmcAccountChannelsPreloadApi = {
 /**
  * Backend API exposed to the local renderer through the safe preload bridge.
  */
-export type TmcBackendPreloadApi = {
+type TmcBackendPreloadApi = {
   /**
    * Loads cached chat history through the Electron main process.
    */
@@ -173,7 +169,7 @@ export type TmcBackendPreloadApi = {
 /**
  * Live chat API exposed to the local renderer through the safe preload bridge.
  */
-export type TmcChatPreloadApi = {
+type TmcChatPreloadApi = {
   readonly openLink: (request: { readonly url: string }) => Promise<void>;
   readonly getUserColors: (request: TmcUserColorsRequest) => Promise<TmcUserColorsResult>;
   /**
@@ -220,7 +216,7 @@ export type TmcChatPreloadApi = {
 /**
  * Settings API exposed to the local renderer through the safe preload bridge.
  */
-export type TmcSettingsPreloadApi = {
+type TmcSettingsPreloadApi = {
   readonly setChatAppearance: (value: TmcChatAppearance) => Promise<TmcDesktopSettings>;
   /**
    * Loads non-secret local desktop settings.
@@ -238,7 +234,7 @@ export type TmcSettingsPreloadApi = {
 /**
  * Passive PCG API exposed to the local renderer through the safe preload bridge.
  */
-export type TmcPcgPreloadApi = {
+type TmcPcgPreloadApi = {
   /**
    * Activates the passive PCG panel for the current or requested account/channel.
    */
@@ -285,22 +281,6 @@ export type TmcPcgPreloadApi = {
     callback: (status: TmcPcgStatus) => void,
   ) => () => void;
 
-  /**
-   * Reads the current PCG hold/session lifecycle status.
-   */
-  readonly getSessionStatus: () => Promise<TmcPcgSessionStatus>;
-
-  /**
-   * Activates a PCG session for a specific account/channel pair.
-   */
-  readonly activateSession: (
-    request: TmcPcgActivateSessionRequest,
-  ) => Promise<TmcPcgSessionStatus>;
-
-  /**
-   * Moves the active PCG session into hold state.
-   */
-  readonly holdActiveSession: () => Promise<TmcPcgSessionStatus>;
 };
 
 /**
@@ -310,7 +290,7 @@ export type TmcPcgPreloadApi = {
  * PokémonCommunityGame must never receive direct access to Node.js, Electron,
  * file system APIs, or unrestricted Inter-Process Communication.
  */
-export type TmcPreloadApi = {
+type TmcPreloadApi = {
   readonly welcome: TmcWelcomeApi;
   readonly emotes: { readonly getCatalog: (request: TmcEmoteCatalogRequest) => Promise<TmcEmoteCatalog> };
   /**
@@ -560,21 +540,6 @@ const IPC_PCG_SIGN_OUT_TWITCH = resolveIpcChannel(
   'tmc:pcg:sign-out-twitch',
 );
 
-const IPC_PCG_GET_SESSION_STATUS = resolveIpcChannel(
-  'PCG_GET_SESSION_STATUS',
-  'tmc:pcg:get-session-status',
-);
-
-const IPC_PCG_ACTIVATE_SESSION = resolveIpcChannel(
-  'PCG_ACTIVATE_SESSION',
-  'tmc:pcg:activate-session',
-);
-
-const IPC_PCG_HOLD_ACTIVE_SESSION = resolveIpcChannel(
-  'PCG_HOLD_ACTIVE_SESSION',
-  'tmc:pcg:hold-active-session',
-);
-
 /**
  * Creates the safe preload API exposed to the local renderer.
  */
@@ -801,19 +766,6 @@ function createTmcPreloadApi(): TmcPreloadApi {
         );
       },
 
-      getSessionStatus: async (): Promise<TmcPcgSessionStatus> => {
-        return ipcRenderer.invoke(IPC_PCG_GET_SESSION_STATUS);
-      },
-
-      activateSession: async (
-        request: TmcPcgActivateSessionRequest,
-      ): Promise<TmcPcgSessionStatus> => {
-        return ipcRenderer.invoke(IPC_PCG_ACTIVATE_SESSION, request);
-      },
-
-      holdActiveSession: async (): Promise<TmcPcgSessionStatus> => {
-        return ipcRenderer.invoke(IPC_PCG_HOLD_ACTIVE_SESSION);
-      },
     },
   };
 }
