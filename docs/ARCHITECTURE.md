@@ -167,12 +167,12 @@ reproduction of a busy channel (400 history rows, 100 messages/s, CPU slowed 4x)
 that was 56% of renderer time and kept input waiting up to 1.3 s. Because scroll
 events then arrive a frame late, after rows have moved the bottom, a follower
 stops following only on the reader's own scrolling (wheel, touch, scroll keys or
-a pointer held on the list), not on a scroll event alone. Rows use
-`content-visibility: auto`, so rows outside the viewport skip layout and paint, as
-a native chat view lays out only visible messages; their height is estimated
-until first shown, and following repeats on the next frame until the height is
-stable. One `Intl.DateTimeFormat` serves all rows. The measurement harness and
-numbers are in the pull request that introduced this.
+a pointer held on the list), not on a scroll event alone. Following repeats on
+the next frame until the height is stable. One `Intl.DateTimeFormat` serves all
+rows. The measurement and numbers are in the pull request that introduced this.
+`content-visibility: auto` on rows cut the remaining cost by a further 90% in the
+same reproduction, but rows outside the viewport then count as not displayed to
+WebDriver, which several E2E assertions rely on; it is left for a separate change.
 
 Chat replies reuse the existing IRC connection. Server UUID messages in live
 chat and history expose a Reply action; system messages and local echo IDs do

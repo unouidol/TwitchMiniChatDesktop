@@ -125,8 +125,7 @@ test('a follower scrolls once per frame however many rows arrive, and settles es
   assert.equal(frames.pending, 1, 'one frame is scheduled for all appended rows');
   frames.run();
   assert.equal(chat.scrollTop, height - chat.clientHeight);
-  // A new row is laid out with its estimated height, and turns out taller
-  // once it is shown at the bottom.
+  // A new row grows after the scroll (for example an image decodes).
   height += 20;
   controller.notifyMessagesAppended();
   let grew = false;

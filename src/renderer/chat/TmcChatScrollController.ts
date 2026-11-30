@@ -171,9 +171,9 @@ export class TmcChatScrollController {
    * the list, so doing it for every appended row or loaded image kept a busy
    * chat's renderer saturated; one read per frame covers all of them.
    *
-   * Rows outside the viewport are laid out with an estimated height until they
-   * are first shown, so scrolling to the bottom can change the height again in
-   * the next frame. Following repeats until the height stays the same.
+   * Rows can change height after the scroll (images decoding, rows wrapping
+   * once shown), so following repeats on the next frame until the height
+   * stays the same.
    */
   private followLatest(): void {
     if (this.followFrame !== null) return;
