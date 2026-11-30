@@ -46,23 +46,28 @@ export async function exerciseNavigation(browser, evidence) {
   await press(browser, Key.Alt, Key.ArrowLeft);
   await accountIs(startAccount);
 
-  // Favorite channels of the active account, in their saved order.
-  for (const channel of ['fixture-nav-one', 'fixture-nav-two']) {
+  // Favorite channels of the active account, in their saved order. The fixture
+  // serves two channels; favorite both and remember which ones were added here.
+  const favoriteNames = () => browser.execute("return Array.from(document.querySelectorAll('[data-tmc-favorite-channels] button'), (button) => button.textContent.trim().replace(/^#/, ''))");
+  const added = [];
+  for (const channel of ['fixture-channel', 'fixture-other']) {
     await input.setValue(channel);
     await open.click();
     await channelIs(channel);
+    if ((await favoriteNames()).includes(channel)) continue;
     await browser.$('[data-tmc-toggle-favorite-channel]').click();
-    await browser.waitUntil(async () => (await browser.$('[data-tmc-favorite-channels]').getText()).includes(`#${channel}`));
+    await browser.waitUntil(async () => (await favoriteNames()).includes(channel));
+    added.push(channel);
   }
-  const favorites = await browser.execute("return Array.from(document.querySelectorAll('[data-tmc-favorite-channels] button'), (button) => button.textContent.trim().replace(/^#/, ''))");
-  const position = favorites.indexOf('fixture-nav-two');
+  const favorites = await favoriteNames();
+  const position = favorites.indexOf('fixture-other');
   assert.ok(position >= 0, `favorites list the new channels: ${favorites.join(', ')}`);
   const before = favorites[(position - 1 + favorites.length) % favorites.length];
   await blur();
   await browser.keys('ArrowUp');
   await channelIs(before);
   await browser.$('[data-tmc-nav="nextChannel"]').click();
-  await channelIs('fixture-nav-two');
+  await channelIs('fixture-other');
   assert.match(await browser.$('[data-tmc-nav-channel-label]').getText(), new RegExp(`^Favorite ${position + 1} of ${favorites.length}$`));
 
   // Remapping: a new key for "next channel" takes over, and defaults come back.
@@ -81,12 +86,12 @@ export async function exerciseNavigation(browser, evidence) {
   await browser.$('[data-tmc-shortcuts] summary').click();
 
   // Leave the favorites and channel as they were.
-  for (const channel of ['fixture-nav-one', 'fixture-nav-two']) {
+  for (const channel of added) {
     await input.setValue(channel);
     await open.click();
     await channelIs(channel);
     await browser.$('[data-tmc-toggle-favorite-channel]').click();
-    await browser.waitUntil(async () => !(await browser.$('[data-tmc-favorite-channels]').getText()).includes(`#${channel}`));
+    await browser.waitUntil(async () => !(await favoriteNames()).includes(channel));
   }
   await input.setValue(startChannel);
   await open.click();
