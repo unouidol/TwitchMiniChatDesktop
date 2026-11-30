@@ -332,6 +332,10 @@ the same service owns a separate non-secret favorites file described below.
 No authentication is deleted on
 provider errors. Missing user:read:emotes is explicit: globals remain available;
 channel entitlement is unknown and personal emotes are unavailable.
+Desktop login requests that scope with `feature=emotes` on the broker's
+`/oauth/start`, as Android does. Until 1.1.2 the desktop did not send it, so every
+desktop sign-in lacked the scope; accounts signed in before the change keep the
+old token and the picker asks for a new sign-in with the same account.
 
 The EMOTE_CATALOG handler accepts only the trusted local main frame and validates
 profile/channel payloads; the service captures the initiating session. The
