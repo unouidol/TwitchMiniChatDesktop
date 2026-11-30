@@ -25,6 +25,7 @@ export const TMC_IPC_CHANNELS = {
   PLAYER_CLOSE: 'tmc:player:close',
   PLAYER_OCCLUDE: 'tmc:player:occlude',
   SETTINGS_SET_CHAT_APPEARANCE: 'tmc:settings:set-chat-appearance',
+  SETTINGS_SET_NAVIGATION_SHORTCUTS: 'tmc:settings:set-navigation-shortcuts',
 
   /**
    * Loads cached Twitch chat history from the TMC backend.

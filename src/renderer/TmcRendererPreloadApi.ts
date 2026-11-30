@@ -39,6 +39,7 @@ import type {
   TmcDesktopSettings,
   TmcChatAppearance,
 } from '../shared/settings/TmcSettingsModels';
+import type { TmcNavigationShortcuts } from '../shared/settings/TmcNavigationShortcuts';
 import type {
   TmcPcgActivateRequest,
   TmcPcgBoundsRequest,
@@ -159,6 +160,7 @@ export type TmcRendererPreloadApi = {
   };
   readonly settings: {
     readonly setChatAppearance: (value: TmcChatAppearance) => Promise<TmcDesktopSettings>;
+    readonly setNavigationShortcuts: (value: TmcNavigationShortcuts) => Promise<TmcDesktopSettings>;
     readonly get: () => Promise<TmcDesktopSettings>;
     readonly setCurrentChannel: (
       request: SetCurrentChannelRequest,

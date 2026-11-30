@@ -174,6 +174,19 @@ rows. The measurement and numbers are in the pull request that introduced this.
 same reproduction, but rows outside the viewport then count as not displayed to
 WebDriver, which several E2E assertions rely on; it is left for a separate change.
 
+A navigation strip above the chat moves to the previous/next account (the
+account switcher's options, through its own `change` handler) and to the
+previous/next favorite channel of the active account, in saved order, wrapping
+around; a channel outside the favorites enters the list at the first or last.
+Recent channels are not used because they reorder on every visit. Default keys
+are the arrow keys and Alt+arrows (Alt+arrows is also Chatterino's default for
+moving between splits, master `e7a5d2d`, `HotkeyController.cpp`). Keys are
+matched by physical key (`KeyboardEvent.code`); plain keys are ignored while a
+text field, list, menu, open `<details>` or chat row has focus, so arrows still
+move the caret and scroll. Up to two keys per action are saved in
+`settings.json` (`navigationShortcuts`), validated in main (known actions, well-formed
+codes, no key bound twice); a damaged entry falls back to the defaults.
+
 Chat replies reuse the existing IRC connection. Server UUID messages in live
 chat and history expose a Reply action; system messages and local echo IDs do
 not. The renderer owns one cancelable preview above the composer, scoped to the

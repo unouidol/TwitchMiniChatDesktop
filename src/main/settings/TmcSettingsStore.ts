@@ -4,6 +4,7 @@ import {
   DEFAULT_CHAT_APPEARANCE, isChatAppearance, readChatAppearance, type TmcChatAppearance,
   type TmcDesktopSettings,
 } from '../../shared/settings/TmcSettingsModels';
+import { isNavigationShortcuts, readNavigationShortcuts } from '../../shared/settings/TmcNavigationShortcuts';
 import { JsonFileStore } from '../storage/JsonFileStore';
 
 /**
@@ -41,6 +42,17 @@ export class TmcSettingsStore {
     return this.serialize(async () => {
       const settings = normalizeSettings(await this.jsonStore.read());
       const next = { ...settings, chatAppearance: appearance };
+      await this.jsonStore.write(next);
+      return next;
+    });
+  }
+
+  async setNavigationShortcuts(value: unknown): Promise<TmcDesktopSettings> {
+    if (!isNavigationShortcuts(value)) throw new Error('Invalid keyboard shortcuts.');
+    const shortcuts = readNavigationShortcuts(value);
+    return this.serialize(async () => {
+      const settings = normalizeSettings(await this.jsonStore.read());
+      const next = { ...settings, navigationShortcuts: shortcuts };
       await this.jsonStore.write(next);
       return next;
     });
@@ -108,6 +120,7 @@ function normalizeSettings(value: unknown): TmcDesktopSettings {
 
   return {
     chatAppearance: 'chatAppearance' in settings ? readChatAppearance(settings.chatAppearance) : DEFAULT_CHAT_APPEARANCE,
+    navigationShortcuts: readNavigationShortcuts('navigationShortcuts' in settings ? settings.navigationShortcuts : undefined),
     currentChannel,
     recentChannels:
       recentChannels.length > 0

@@ -19,6 +19,7 @@ import { exerciseTimestamps } from './timestamps.mjs';
 import { exerciseBadges } from './badges.mjs';
 import { exerciseSearch } from './search.mjs';
 import { exerciseChatRowCap } from './chat-cap.mjs';
+import { exerciseNavigation } from './navigation.mjs';
 import { exerciseMemory } from './memory.mjs';
 import { exercisePlayer } from './player.mjs';
 import { appVersionPlugin } from '../../build/appVersion.mjs';
@@ -298,6 +299,7 @@ try {
   await exerciseMemory(browser, evidence, readMetrics, readPlayback);
   await setBrowserSession('present-A');
   await exercisePlayer(browser, fixture, evidence, readNativeViews, readPlayback, resizeOwnedWindow, closeOwnedPlayerWindow);
+  await exerciseNavigation(browser, evidence);
   const projectLinks = (await fs.readFile(path.join(root, 'project-link-attempts.txt'), 'utf8')).trim().split('\n');
   assert.deepEqual(projectLinks, ['https://github.com/unouidol/TwitchMiniChatDesktop/releases/download/v99.0.0/TMC-desktop-Setup.exe']);
   await fs.writeFile(path.join(evidence, 'welcome-browser.json'), JSON.stringify({ intercepted: projectLinks }, null, 2));

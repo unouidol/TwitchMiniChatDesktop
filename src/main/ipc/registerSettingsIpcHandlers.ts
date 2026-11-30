@@ -20,6 +20,11 @@ export function registerSettingsIpcHandlers(): void {
     return settingsStore.setChatAppearance(value);
   });
 
+  ipcMain.handle(TMC_IPC_CHANNELS.SETTINGS_SET_NAVIGATION_SHORTCUTS, async (event, value: unknown) => {
+    assertLocalRenderer(event);
+    return settingsStore.setNavigationShortcuts(value);
+  });
+
   ipcMain.handle(
     TMC_IPC_CHANNELS.SETTINGS_SET_CURRENT_CHANNEL,
     async (event, request: SetCurrentChannelRequest) => {
