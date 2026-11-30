@@ -18,9 +18,10 @@ export async function exerciseChatRowCap(browser, fixture) {
   assert.equal(await rowCount(browser), MAX_ROWS, 'Only the most recent rows stay rendered');
   if (firstBefore) assert.equal(await browser.$(`[data-tmc-message-id="${firstBefore}"]`).isExisting(), false, 'The oldest row was pruned');
   assert.equal(await browser.$('[data-tmc-message-id="flood-first-0"]').isExisting(), false);
-  assert.equal(await browser.execute(
+  // Following happens once per frame, so wait for the frame instead of reading mid-update.
+  await browser.waitUntil(() => browser.execute(
     "const list = document.querySelector('#chatList'); return list.scrollHeight - list.clientHeight - list.scrollTop <= 64",
-  ), true, 'A following reader stays at the latest message');
+  ), { timeout: 5000, timeoutMsg: 'A following reader stays at the latest message' });
 
   const search = await browser.$('#chatSearch');
   await browser.action('key').down(Key.Control).down('f').up('f').up(Key.Control).perform();
@@ -36,6 +37,11 @@ export async function exerciseChatRowCap(browser, fixture) {
   // Read a row in the middle, then let more messages prune rows above it.
   const readId = `flood-first-${MAX_ROWS / 2 + 100}`;
   const rowTop = `return document.querySelector('[data-tmc-message-id="${readId}"]')?.getBoundingClientRect().top ?? null`;
+  // A reader leaves the bottom by scrolling; content changes alone keep following.
+  await browser.action('wheel').scroll({ origin: await browser.$('#chatList'), deltaY: -3000 }).perform();
+  await browser.waitUntil(() => browser.execute(
+    "const list = document.querySelector('#chatList'); return list.scrollHeight - list.clientHeight - list.scrollTop > 64",
+  ), { timeout: 5000, timeoutMsg: 'The wheel moved the reader away from the latest message' });
   const topBefore = await browser.execute(
     `const row = document.querySelector('[data-tmc-message-id="${readId}"]'); row.scrollIntoView({ block: 'start' }); return row.getBoundingClientRect().top`,
   );

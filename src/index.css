@@ -487,6 +487,16 @@ button:focus-visible, summary:focus-visible, select:focus-visible {
   border-bottom: 1px solid rgba(55, 65, 81, 0.42);
 }
 
+/*
+ * Rows outside the viewport skip layout and paint, like a native chat view that
+ * lays out only the visible messages. The estimate is one line of text plus the
+ * row padding; `auto` keeps each row's real height once it has been rendered.
+ */
+#chatList > .tmc-message {
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(1.45em + 2 * var(--tmc-chat-row-padding, 0.46rem) + 1px);
+}
+
 .tmc-chat-appearance { padding: 12px; border-top: 1px solid #334155; font-size: 13px; }
 .tmc-chat-appearance summary { cursor: pointer; font-weight: 600; }
 .tmc-chat-appearance label { display: block; margin: 14px 0 6px; color: #cbd5e1; }
