@@ -10,6 +10,7 @@ import { initializeChatCompletion } from '../chat/initializeChatCompletion';
 import { initializeChatAppearance } from '../chat/initializeChatAppearance';
 import { initializeLivePlayer } from '../player/initializeLivePlayer';
 import { initializeWelcome } from '../welcome/initializeWelcome';
+import { initializeNavigation } from '../navigation/initializeNavigation';
 import type { TmcRendererPreloadApi } from '../TmcRendererPreloadApi';
 
 /**
@@ -40,6 +41,8 @@ export async function bootstrapRenderer(): Promise<void> {
   window.addEventListener('pagehide', () => player.dispose(), { once: true });
 
   initializeAccountSwitcher(tmc);
+  const navigation = initializeNavigation(tmc, chatController);
+  window.addEventListener('pagehide', () => navigation.dispose(), { once: true });
   window.addEventListener('pagehide', () => chatController.dispose(), { once: true });
 
   try {

@@ -35,6 +35,11 @@ export const TMC_AUTH_LOGGED_IN_EVENT = 'tmc:auth:logged-in';
 export const TMC_CHANNEL_CHANGED_EVENT = 'tmc:channel:changed';
 
 /**
+ * Window event emitted after the active account's recent or favorite channels change.
+ */
+export const TMC_CHANNEL_STATE_CHANGED_EVENT = 'tmc:channel:state-changed';
+
+/**
  * Number of seconds requested from the backend history endpoint.
  */
 const HISTORY_WINDOW_SECONDS = 3600;
@@ -231,6 +236,9 @@ export class TmcChannelChatController {
   }
 
   getCompletionUsers(): readonly string[] { return [...this.completionUsers]; }
+
+  /** Favorites of the active account in their saved order, for channel navigation. */
+  getFavoriteChannels(): readonly string[] { return this.activeChannelState?.favoriteChannels ?? []; }
 
   private rememberCompletionUser(username: string): void {
     const login = username.trim().toLowerCase();
@@ -488,6 +496,7 @@ export class TmcChannelChatController {
     });
 
     this.updateFavoriteToggleButton();
+    window.dispatchEvent(new Event(TMC_CHANNEL_STATE_CHANGED_EVENT));
   }
 
   private async readFallbackChannel(): Promise<string | null> {

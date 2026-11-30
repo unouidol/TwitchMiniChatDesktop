@@ -50,6 +50,7 @@ import type {
   TmcDesktopSettings,
   TmcChatAppearance,
 } from '../shared/settings/TmcSettingsModels';
+import type { TmcNavigationShortcuts } from '../shared/settings/TmcNavigationShortcuts';
 
 /**
  * Authentication API exposed to the local renderer through the safe preload bridge.
@@ -218,6 +219,7 @@ type TmcChatPreloadApi = {
  */
 type TmcSettingsPreloadApi = {
   readonly setChatAppearance: (value: TmcChatAppearance) => Promise<TmcDesktopSettings>;
+  readonly setNavigationShortcuts: (value: TmcNavigationShortcuts) => Promise<TmcDesktopSettings>;
   /**
    * Loads non-secret local desktop settings.
    */
@@ -702,6 +704,8 @@ function createTmcPreloadApi(): TmcPreloadApi {
     settings: {
       setChatAppearance: (value: TmcChatAppearance): Promise<TmcDesktopSettings> =>
         ipcRenderer.invoke(TMC_IPC_CHANNELS.SETTINGS_SET_CHAT_APPEARANCE, value),
+      setNavigationShortcuts: (value: TmcNavigationShortcuts): Promise<TmcDesktopSettings> =>
+        ipcRenderer.invoke(TMC_IPC_CHANNELS.SETTINGS_SET_NAVIGATION_SHORTCUTS, value),
       get: async (): Promise<TmcDesktopSettings> => {
         return ipcRenderer.invoke(IPC_SETTINGS_GET);
       },

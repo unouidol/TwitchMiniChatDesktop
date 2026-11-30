@@ -1,4 +1,6 @@
-﻿/**
+﻿import { DEFAULT_NAVIGATION_SHORTCUTS, type TmcNavigationShortcuts } from './TmcNavigationShortcuts';
+
+/**
  * User-facing desktop settings shared between the main process and renderer.
  */
 export type TmcDesktopSettings = {
@@ -12,6 +14,7 @@ export type TmcDesktopSettings = {
    */
   readonly recentChannels: readonly string[];
   readonly chatAppearance: TmcChatAppearance;
+  readonly navigationShortcuts: TmcNavigationShortcuts;
 };
 
 export type TmcChatAppearance = {
@@ -56,4 +59,5 @@ export const DEFAULT_TMC_DESKTOP_SETTINGS: TmcDesktopSettings = {
   currentChannel: 'unouidol',
   recentChannels: ['unouidol', 'lukankuro'],
   chatAppearance: DEFAULT_CHAT_APPEARANCE,
+  navigationShortcuts: DEFAULT_NAVIGATION_SHORTCUTS,
 };

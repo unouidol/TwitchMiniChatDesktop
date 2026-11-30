@@ -112,9 +112,28 @@
               <p class="tmc-muted" data-tmc-appearance-status role="status"></p>
               <label class="tmc-chat-checkbox" for="chatTimestamps"><input id="chatTimestamps" type="checkbox" checked disabled /> Show timestamps</label>
             </details>
+            <details class="tmc-chat-appearance tmc-shortcuts" data-tmc-shortcuts>
+              <summary>Keyboard shortcuts</summary>
+              <p class="tmc-muted">Plain keys work when you are not typing; keys with Alt or Ctrl work everywhere. Select a key to change it.</p>
+              <div class="tmc-shortcut-list" data-tmc-shortcut-list></div>
+              <button type="button" class="tmc-button tmc-button-secondary" data-tmc-shortcuts-reset disabled>Restore defaults</button>
+              <p class="tmc-muted" data-tmc-shortcuts-status role="status"></p>
+            </details>
         </aside>
 
         <section class="tmc-chat">
+          <nav class="tmc-chat-nav" aria-label="Account and channel navigation" data-tmc-navigation>
+            <div class="tmc-chat-nav-group">
+              <button type="button" class="tmc-chat-nav-button" data-tmc-nav="previousAccount" aria-label="Previous account" disabled>&#9664;</button>
+              <span class="tmc-chat-nav-label" data-tmc-nav-account-label>Account</span>
+              <button type="button" class="tmc-chat-nav-button" data-tmc-nav="nextAccount" aria-label="Next account" disabled>&#9654;</button>
+            </div>
+            <div class="tmc-chat-nav-group">
+              <button type="button" class="tmc-chat-nav-button" data-tmc-nav="previousChannel" aria-label="Previous favorite channel" disabled>&#9650;</button>
+              <span class="tmc-chat-nav-label" data-tmc-nav-channel-label>Favorites</span>
+              <button type="button" class="tmc-chat-nav-button" data-tmc-nav="nextChannel" aria-label="Next favorite channel" disabled>&#9660;</button>
+            </div>
+          </nav>
           <div class="tmc-chat-toolbar">
             <div class="tmc-chat-heading">
             <div class="tmc-chat-channel">
