@@ -11,7 +11,8 @@ export function initializeWelcome(tmc: TmcRendererPreloadApi): { dispose: () => 
   const status = document.querySelector<HTMLElement>('[data-tmc-welcome-status]');
   const version = document.querySelector<HTMLElement>('[data-tmc-welcome-version]');
   const error = document.querySelector<HTMLElement>('[data-tmc-welcome-error]');
-  if (!dialog || !trigger || !close || !check || !download || !status || !version || !error) throw new Error('Welcome markup incomplete');
+  const notice = document.querySelector<HTMLElement>('[data-tmc-welcome-update-notice]');
+  if (!dialog || !trigger || !close || !check || !download || !status || !version || !error || !notice) throw new Error('Welcome markup incomplete');
   const lifetime = new AbortController();
   let snapshot: TmcWelcomeSnapshot | null = null;
   let sequence = -1;
@@ -26,6 +27,8 @@ export function initializeWelcome(tmc: TmcRendererPreloadApi): { dispose: () => 
     version.textContent = `Installed version: ${value.installedVersion}`;
     check.disabled = value.checkState === 'checking';
     download.hidden = !value.downloadUrl;
+    notice.hidden = !value.availableVersion;
+    notice.textContent = value.availableVersion ? `TMC desktop ${value.availableVersion} is available. Download it below; nothing installs automatically.` : '';
     trigger.textContent = value.availableVersion ? 'About TMC · Update available' : 'About TMC';
     status.textContent = value.checkState === 'checking' ? 'Checking for updates…' : value.availableVersion ? `TMC desktop ${value.availableVersion} is available.`
       : value.checkState === 'failed' ? 'Could not check for updates. You can try again later.'
@@ -61,8 +64,25 @@ export function initializeWelcome(tmc: TmcRendererPreloadApi): { dispose: () => 
     const url = key === 'website' || key === 'discord' || key === 'support' ? TMC_PROJECT_LINKS[key] : key === 'download' ? snapshot?.downloadUrl : null;
     if (url) void tmc.chat.openLink({ url }).catch(() => { if (!lifetime.signal.aborted) status.textContent = 'Could not open your browser. Please try again.'; });
   }, { signal: lifetime.signal });
-  const unsubscribe = tmc.welcome.onChanged(render);
-  window.addEventListener(TMC_LOCAL_DIALOG_CHANGED_EVENT, () => { if (startupPending && !isLocalDialogVisible()) void open(); }, { signal: lifetime.signal });
+  /*
+   * A release found while the app runs opens the page once, at a quiet moment:
+   * not over another dialog and not while a text field has the keyboard, so a
+   * message being typed does not lose its keystrokes to the dialog.
+   */
+  const openWhenQuiet = (): void => {
+    if (!startupPending || isLocalDialogVisible()) return;
+    const focused = document.activeElement;
+    if (focused instanceof Element && focused.closest('input, textarea, [contenteditable=""], [contenteditable="true"]')) return;
+    void open();
+  };
+  const unsubscribe = tmc.welcome.onChanged((value) => {
+    render(value);
+    // Found while the page is already open (for example by Check for updates): already seen.
+    if (value.startup && !dialog.open && !lifetime.signal.aborted) { startupPending = true; openWhenQuiet(); }
+  });
+  window.addEventListener(TMC_LOCAL_DIALOG_CHANGED_EVENT, openWhenQuiet, { signal: lifetime.signal });
+  // focusout runs before the next element takes focus; look once focus has settled.
+  document.addEventListener('focusout', () => { if (startupPending) setTimeout(openWhenQuiet, 0); }, { signal: lifetime.signal });
   void tmc.welcome.start().then((value) => {
     if (lifetime.signal.aborted) return;
     render(value); startupPending = !!value.startup;

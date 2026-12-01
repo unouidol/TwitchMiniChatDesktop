@@ -1,7 +1,9 @@
 # Welcome and Windows release checks
 
 The local welcome page opens once on first use, after an installed version
-increase, or once for a newly cached newer stable release at a subsequent start.
+increase, and once for each newer stable release: when a check finds it while the
+app runs, or at the next start if it was cached but never announced. A banner at
+the top names the available version while one is known.
 It can always be reopened from the header's **••• → About TMC** menu. It includes
 desktop sign-in/channel guidance, the shared PCG/video web login, the project website,
 Discord (`#tmc-ticket`) and voluntary Ko-fi support. Public community links and
@@ -45,8 +47,10 @@ and attempt time. Writes are serialized by the welcome service; unreadable or
 invalid state is preserved rather than silently overwritten. No authentication
 is stored there. Snapshot sequence numbers reject stale renderer responses.
 
-Automatic checks run at startup only for **packaged stable versions**, at most
-once per 24 hours. Attempts are recorded before networking, including failed
+Automatic checks run only for **packaged stable versions**, at most once per 24
+hours: at startup, and while the app stays open (an hourly timer looks whether a
+day has passed, so sleep or clock changes only delay it; the timer never keeps the
+process alive). Attempts are recorded before networking, including failed
 attempts; a clock moved backwards does not disable checks indefinitely. Dev and
 prerelease builds make no automatic request. **Check for updates** works manually
 in these builds, coalesces concurrent calls and bounds attempts to one per minute.
@@ -59,8 +63,20 @@ pending work. Only stable non-draft releases with the exact owned Windows asset
 can yield a download. Tags and cached links are revalidated; release notes/HTML
 are never rendered. 404 means no published stable release; HTTP/network/format
 failures remain distinct from a successful up-to-date result, retaining previous
-known metadata. A late result can update the menu/status without opening a modal
-over an ongoing chat; an unseen available-update page waits for another start.
+known metadata.
+
+A newer release found while the app runs is announced once (`noticedVersion` is
+stored at that moment) and the page opens at a quiet moment: not over another
+dialog, and not while a text field has the keyboard, so a message being typed
+keeps its keystrokes; it opens when focus leaves the field. A release found by
+**Check for updates** with the page already open counts as seen.
+
+Until 1.1.2 an update found during a session only changed the menu label and the
+page waited for the next start, to avoid a modal over an ongoing chat. Because
+checks ran only at startup, an app left open never learned of a release, and one
+found at startup was shown only at the start after that; users found it only in
+the menu. The maintainer asked for the page to announce new releases (2026-12-01);
+the quiet-moment rule keeps the original concern about interrupting chat.
 
 ## Verification boundaries
 

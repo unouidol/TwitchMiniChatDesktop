@@ -40,7 +40,8 @@ test('welcome is claimed once; daily checks and offline failures retain known up
   assert.equal((await service.start()).startup, 'first'); await service.check(); assert.equal(calls, 1);
   assert.equal((await service.start()).startup, null); assert.equal((await service.getState()).availableVersion, '2.0.0'); service.dispose();
   const restart = new TmcWelcomeService(disk.value, '1.0.0', true, () => {}, async () => { calls++; throw new Error('offline'); }, () => now);
-  assert.equal((await restart.start()).startup, 'available'); assert.equal(calls, 1);
+  // The first session's check already announced 2.0.0, so this start does not repeat it.
+  assert.equal((await restart.start()).startup, null); assert.equal(calls, 1);
   now += 86400000; await restart.check(); assert.equal(calls, 2);
   assert.equal((await restart.getState()).checkState, 'failed'); assert.equal((await restart.getState()).availableVersion, '2.0.0');
   assert.equal((await restart.start()).startup, null); restart.dispose();
@@ -74,4 +75,28 @@ test('the shared request deadline interrupts a stalled response body', async (co
   await assert.rejects(fetchDesktopRelease(async (_url, options) => new Response(new ReadableStream({
     start(controller) { options.signal.addEventListener('abort', () => controller.error(new Error('Body aborted by deadline')), { once: true }); },
   }))), /Body aborted by deadline/);
+});
+
+test('a running app checks once a day and announces a newly found release once', async (context) => {
+  const disk = await store(context); let now = 100000000; let calls = 0; let tick = null; let stopped = 0; let next = null;
+  const announced = [];
+  const timer = (callback, interval) => { assert.equal(interval, 3600000); tick = callback; return () => { stopped++; }; };
+  const service = new TmcWelcomeService(disk.value, '1.0.0', true, (value) => { if (value.startup) announced.push(value); },
+    async () => { calls++; return next; }, () => now, timer);
+  const settle = async () => { for (let index = 0; index < 50; index++) await new Promise((resolve) => setTimeout(resolve, 1)); };
+  assert.equal((await service.start()).startup, 'first');
+  await settle();
+  assert.equal(calls, 1, 'startup check');
+  now += 3600000; tick(); await settle();
+  assert.equal(calls, 1, 'not due within a day');
+  next = release; now += 86400000; tick(); await settle();
+  assert.equal(calls, 2, 'due after a day');
+  assert.deepEqual(announced.map((value) => [value.startup, value.availableVersion]), [['available', '2.0.0']]);
+  now += 86400000; tick(); await settle();
+  assert.equal(calls, 3);
+  assert.equal(announced.length, 1, 'the same release is announced once');
+  service.dispose(); assert.equal(stopped, 1);
+  const restart = new TmcWelcomeService(disk.value, '1.0.0', false, () => {}, async () => release, () => now, timer);
+  assert.equal((await restart.start()).startup, null, 'an announced release is not shown again at the next start');
+  restart.dispose();
 });
