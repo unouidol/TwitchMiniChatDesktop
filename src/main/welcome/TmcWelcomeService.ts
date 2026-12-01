@@ -4,6 +4,13 @@ import type { TmcWelcomeSnapshot, TmcWelcomeReason } from '../../shared/app/TmcW
 
 type WelcomeState = { seenVersion: string | null; noticedVersion: string | null; release: DesktopRelease | null; lastAttempt: number | null };
 const empty: WelcomeState = { seenVersion: null, noticedVersion: null, release: null, lastAttempt: null };
+const CHECK_INTERVAL_MS = 86400000;
+/** How often a running app looks whether its daily check is due; sleep and clock changes only delay it. */
+const DUE_POLL_MS = 3600000;
+/** Repeats a callback until the returned function is called. */
+export type TmcWelcomeTimer = (callback: () => void, intervalMs: number) => () => void;
+/** The background poll never keeps the process alive on its own. */
+const intervalTimer: TmcWelcomeTimer = (callback, intervalMs) => { const handle = setInterval(callback, intervalMs); handle.unref(); return () => clearInterval(handle); };
 function cachedRelease(value: unknown): DesktopRelease | null {
   if (value === null) return null;
   if (!value || typeof value !== 'object' || !('version' in value) || typeof value.version !== 'string' || !stableVersion(value.version) ||
@@ -21,10 +28,12 @@ export class TmcWelcomeService {
   private checking: Promise<TmcWelcomeSnapshot> | null = null;
   private stopped = false;
   private sequence = 0;
+  private stopTimer: (() => void) | null = null;
   private readonly lifetime = new AbortController();
   constructor(private readonly store: JsonFileStore<unknown>, private readonly version: string,
     private readonly automaticChecks: boolean, private readonly changed: (value: TmcWelcomeSnapshot) => void,
-    private readonly fetchRelease: (signal?: AbortSignal) => Promise<DesktopRelease | null> = (signal) => fetchDesktopRelease(fetch, signal), private readonly now = Date.now) {}
+    private readonly fetchRelease: (signal?: AbortSignal) => Promise<DesktopRelease | null> = (signal) => fetchDesktopRelease(fetch, signal), private readonly now = Date.now,
+    private readonly timer: TmcWelcomeTimer = intervalTimer) {}
 
   private initialize(): Promise<void> {
     return this.initialized ||= (async () => {
@@ -56,10 +65,16 @@ export class TmcWelcomeService {
   async start(): Promise<TmcWelcomeSnapshot> {
     await this.initialize();
     const value = this.snapshot(this.startup); this.startup = null;
-    if (this.automaticChecks && (this.state.lastAttempt === null || this.state.lastAttempt > this.now() || this.now() - this.state.lastAttempt >= 86400000)) {
-      void this.check().catch(() => console.warn('[TMC Welcome] Could not store update check.'));
+    if (this.automaticChecks) {
+      this.checkIfDue();
+      // An app left open for days still learns about a release, once a day.
+      if (!this.stopTimer && !this.stopped) this.stopTimer = this.timer(() => this.checkIfDue(), DUE_POLL_MS);
     }
     return value;
+  }
+  private checkIfDue(): void {
+    if (this.stopped || !(this.state.lastAttempt === null || this.state.lastAttempt > this.now() || this.now() - this.state.lastAttempt >= CHECK_INTERVAL_MS)) return;
+    void this.check().catch(() => console.warn('[TMC Welcome] Could not store update check.'));
   }
   async getState(): Promise<TmcWelcomeSnapshot> { await this.initialize(); return this.snapshot(); }
   check(): Promise<TmcWelcomeSnapshot> {
@@ -74,9 +89,15 @@ export class TmcWelcomeService {
       try {
         const release = await this.fetchRelease(this.lifetime.signal);
         if (this.stopped) return this.snapshot();
-        const updated = { ...this.state, release };
+        // A newer release found while the app runs is announced once, like one found at startup.
+        const announce = release && isNewerRelease(release.version, this.version) && release.version !== this.state.noticedVersion ? release.version : null;
+        const updated = { ...this.state, release, noticedVersion: announce ?? this.state.noticedVersion };
         await this.store.write(updated); this.state = updated;
         this.checkState = release ? 'checked' : 'unpublished';
+        if (announce) {
+          if (!this.stopped) this.changed(this.snapshot('available'));
+          return this.snapshot();
+        }
       } catch { this.checkState = 'failed'; }
       if (!this.stopped) this.changed(this.snapshot());
       return this.snapshot();
@@ -85,5 +106,5 @@ export class TmcWelcomeService {
     void operation.finally(() => { this.checking = null; }).catch(() => undefined);
     return operation;
   }
-  dispose(): void { this.stopped = true; this.lifetime.abort(); }
+  dispose(): void { this.stopped = true; this.stopTimer?.(); this.stopTimer = null; this.lifetime.abort(); }
 }

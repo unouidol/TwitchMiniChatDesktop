@@ -204,10 +204,18 @@ async function launch(phase) {
     return false;
   }, { timeout: 20000, timeoutMsg: 'Production renderer window must be present' });
   await browser.$('[data-tmc-account-select]').waitForEnabled({ timeout: 20000 });
-  await browser.$('[data-tmc-welcome-dialog]').waitForDisplayed({ timeout: 20000 });
-  assert.equal(await browser.$('[data-tmc-welcome-download]').isDisplayed(), phase !== 'first', 'Download appears only for a known newer desktop installer');
-  await browser.saveScreenshot(path.join(evidence, `welcome-${phase}.png`));
-  await browser.$('[data-tmc-welcome-close]').click();
+  if (phase === 'first') {
+    await browser.$('[data-tmc-welcome-dialog]').waitForDisplayed({ timeout: 20000 });
+    assert.equal(await browser.$('[data-tmc-welcome-download]').isDisplayed(), false, 'No download before a newer installer is known');
+    await browser.saveScreenshot(path.join(evidence, `welcome-${phase}.png`));
+    await browser.$('[data-tmc-welcome-close]').click();
+    return report;
+  }
+  // 99.0.0 was announced in the first session (found by Check for updates with the page open), so it is not repeated.
+  await browser.waitUntil(() => browser.execute("return document.querySelector('[data-tmc-welcome-open]').dataset.ready === 'true'"), { timeout: 20000 });
+  assert.equal(await browser.execute("const dialog = document.querySelector('[data-tmc-welcome-dialog]'); return dialog.open || dialog.dataset.opening === 'true'"), false,
+    'An update already announced is not shown again at the next start');
+  assert.equal(await browser.execute("return document.querySelector('[data-tmc-welcome-open]').textContent"), 'About TMC · Update available');
   return report;
 }
 

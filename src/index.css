@@ -764,3 +764,13 @@ button:focus-visible, summary:focus-visible, select:focus-visible {
     grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) minmax(330px, 344px);
   }
 }
+
+.tmc-welcome-update-notice {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgba(167, 139, 250, 0.55);
+  border-radius: 8px;
+  color: #ede9fe;
+  background: rgba(124, 58, 237, 0.18);
+  font-weight: 600;
+}
