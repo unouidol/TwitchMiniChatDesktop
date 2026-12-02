@@ -240,6 +240,9 @@ export class TmcChannelChatController {
   /** Favorites of the active account in their saved order, for channel navigation. */
   getFavoriteChannels(): readonly string[] { return this.activeChannelState?.favoriteChannels ?? []; }
 
+  /** Recently opened channels of the active account, newest first. */
+  getRecentChannels(): readonly string[] { return this.activeChannelState?.recentChannels ?? []; }
+
   private rememberCompletionUser(username: string): void {
     const login = username.trim().toLowerCase();
     if (!isTwitchLogin(login)) return;

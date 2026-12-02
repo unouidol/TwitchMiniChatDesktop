@@ -68,7 +68,33 @@ export async function exerciseNavigation(browser, evidence) {
   await channelIs(before);
   await browser.$('[data-tmc-nav="nextChannel"]').click();
   await channelIs('fixture-other');
-  assert.match(await browser.$('[data-tmc-nav-channel-label]').getText(), new RegExp(`^Favorite ${position + 1} of ${favorites.length}$`));
+  await browser.waitUntil(async () => (await browser.$('[data-tmc-nav-channel-label]').getText()) === `${position + 1} of ${favorites.length}`);
+
+  // The switcher lists favorites first; this account's sign-in predates the follows permission.
+  await browser.$('[data-tmc-channel-switcher-open]').click();
+  const switcher = await browser.$('[data-tmc-channel-switcher-list]');
+  await switcher.waitForDisplayed();
+  await browser.waitUntil(async () => (await switcher.getText()).includes('Sign in again with this account to list followed channels.'),
+    { timeout: 10000, timeoutMsg: 'The followed group explains the missing permission' });
+  const listed = await browser.execute("return Array.from(document.querySelectorAll('[data-tmc-channel-switcher-list] [role=option]'), (option) => option.dataset.tmcChannel)");
+  assert.deepEqual(listed, favorites, 'Favorites first, in saved order');
+  await browser.saveScreenshot(path.join(evidence, 'channel-switcher.png'));
+  await browser.keys('ArrowUp');
+  await browser.keys('Enter');
+  await channelIs(before);
+  assert.equal(await switcher.isDisplayed(), false);
+
+  // Channel box: own channels and Twitch results, live first.
+  await input.setValue('fixture');
+  await browser.$('[data-tmc-channel-suggestions] [data-tmc-channel="fixture_search_off"]').waitForExist({ timeout: 10000 });
+  const suggested = await browser.execute("return Array.from(document.querySelectorAll('[data-tmc-channel-suggestions] [role=option]'), (option) => [option.dataset.tmcChannel, option.querySelector('.tmc-channel-dot').dataset.live])");
+  assert.deepEqual(suggested[0], ['fixture_search_live', 'true'], `Live results come first: ${JSON.stringify(suggested)}`);
+  assert.deepEqual(suggested.at(-1), ['fixture_search_off', 'false']);
+  assert.ok(suggested.some(([login]) => login === 'fixture-other'), 'Own channels are suggested');
+  await browser.saveScreenshot(path.join(evidence, 'channel-suggestions.png'));
+  await browser.$('[data-tmc-channel-suggestions] [data-tmc-channel="fixture-other"]').click();
+  await channelIs('fixture-other');
+  assert.equal(await browser.$('[data-tmc-channel-suggestions]').isDisplayed(), false);
 
   // Remapping: a new key for "next channel" takes over, and defaults come back.
   await browser.$('[data-tmc-shortcuts] summary').click();

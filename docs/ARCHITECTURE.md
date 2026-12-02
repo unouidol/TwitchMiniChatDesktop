@@ -174,18 +174,31 @@ rows. The measurement and numbers are in the pull request that introduced this.
 same reproduction, but rows outside the viewport then count as not displayed to
 WebDriver, which several E2E assertions rely on; it is left for a separate change.
 
-A navigation strip above the chat moves to the previous/next account (the
-account switcher's options, through its own `change` handler) and to the
-previous/next favorite channel of the active account, in saved order, wrapping
-around; a channel outside the favorites enters the list at the first or last.
-Recent channels are not used because they reorder on every visit. Default keys
-are the arrow keys and Alt+arrows (Alt+arrows is also Chatterino's default for
-moving between splits, master `e7a5d2d`, `HotkeyController.cpp`). Keys are
-matched by physical key (`KeyboardEvent.code`); plain keys are ignored while a
-text field, list, menu, open `<details>` or chat row has focus, so arrows still
-move the caret and scroll. Up to two keys per action are saved in
-`settings.json` (`navigationShortcuts`), validated in main (known actions, well-formed
-codes, no key bound twice); a damaged entry falls back to the defaults.
+Account and channel navigation sits in the chat toolbar row, left of Search.
+Accounts step through the account switcher's options, through its own `change`
+handler. Channels step through the same order as the channel switcher list:
+the active account's favorites in saved order (live or not), then followed
+channels that are live (Twitch's order, by viewers), then recently visited
+channels that are live and in neither group; a channel outside the list enters
+it at the first or last. Recent channels alone are not used for stepping because
+they reorder on every visit. `TmcChannelDirectoryService` (main) reads live
+states with Helix `streams` (favorites and recent, ≤100 logins) and
+`streams/followed` (needs `user:read:follows`, requested at sign-in with
+`feature=follows`; older sign-ins get a "sign in again" note), for the active
+account only, cached 30 s, refreshed every 60 s while the window is visible.
+Chatterino (master `e7a5d2d`) polls live states of open channels every 30 s in
+batches of 100 (`LiveController`) and lists followed channels live-first in a
+separate window (`FollowedChannelsWindow`); its quick switcher matches only open
+tabs. The channel box adds suggestions under the Open button: matching own
+channels and Helix `search/channels` results (debounced 250 ms, 2–25 characters),
+live first; nothing is selected until an arrow key is pressed, so Enter opens
+exactly what was typed. Default keys are the arrow keys and Alt+arrows (Alt+arrows
+is also Chatterino's default for moving between splits, `HotkeyController.cpp`).
+Keys are matched by physical key (`KeyboardEvent.code`); plain keys are ignored
+while a text field, list, menu, open `<details>` or chat row has focus, so arrows
+still move the caret and scroll. Up to two keys per action are saved in
+`settings.json` (`navigationShortcuts`), validated in main (known actions,
+well-formed codes, no key bound twice); a damaged entry falls back to the defaults.
 
 Chat replies reuse the existing IRC connection. Server UUID messages in live
 chat and history expose a Reply action; system messages and local echo IDs do

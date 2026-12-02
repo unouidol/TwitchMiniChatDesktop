@@ -131,6 +131,16 @@ export const TMC_IPC_CHANNELS = {
   ACCOUNT_CHANNELS_TOGGLE_FAVORITE: 'tmc:account-channels:toggle-favorite',
 
   /**
+   * Reads which favorite, followed and recent channels of the active account are live.
+   */
+  ACCOUNT_CHANNELS_GET_DIRECTORY: 'tmc:account-channels:get-directory',
+
+  /**
+   * Searches Twitch channels for the channel box suggestions.
+   */
+  ACCOUNT_CHANNELS_SEARCH: 'tmc:account-channels:search',
+
+  /**
    * Connects the manual live Twitch chat client.
    */
   CHAT_CONNECT_LIVE: 'tmc:chat:connect-live',

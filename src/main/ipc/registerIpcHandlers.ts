@@ -24,6 +24,7 @@ import { registerSettingsIpcHandlers } from './registerSettingsIpcHandlers';
 import { registerEmoteIpcHandlers } from './registerEmoteIpcHandlers';
 import { TmcEmoteCatalogService } from '../chat/TmcEmoteCatalogService';
 import { TmcUserColorService } from '../chat/TmcUserColorService';
+import { TmcChannelDirectoryService } from '../channels/TmcChannelDirectoryService';
 import { registerUserColorIpcHandlers } from './registerUserColorIpcHandlers';
 import { registerChatLinkIpcHandlers } from './registerChatLinkIpcHandlers';
 import { chatAttention } from '../../shared/chat/TmcChatAttention';
@@ -100,7 +101,8 @@ export async function registerIpcHandlers(
     chatController,
     twitchWebSignOut,
   });
-  registerAccountChannelIpcHandlers(accountRegistry, accountChannelStore);
+  registerAccountChannelIpcHandlers(accountRegistry, accountChannelStore,
+    new TmcChannelDirectoryService(() => accountRegistry.getActiveSession(), (profileId) => accountChannelStore.getState(profileId)));
   registerAuthIpcHandlers(
     runtimeConfig,
     authSessionStore,

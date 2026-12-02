@@ -1,24 +1,19 @@
 import type { TmcRendererPreloadApi } from '../TmcRendererPreloadApi';
 import { TMC_ACCOUNT_CHANGED_EVENT } from '../accounts/initializeAccountSwitcher';
 import { TMC_CHANNEL_CHANGED_EVENT, TMC_CHANNEL_STATE_CHANGED_EVENT } from '../chat/TmcChannelChatController';
+import { TmcChannelSwitcher, type TmcSwitcherChat } from '../channels/TmcChannelSwitcher';
 import {
   DEFAULT_NAVIGATION_SHORTCUTS, MAX_BINDINGS_PER_ACTION, TMC_NAVIGATION_ACTIONS,
   bindingFromKeyEvent, describeBinding, isPlainBinding,
   type TmcNavigationAction, type TmcNavigationShortcuts,
 } from '../../shared/settings/TmcNavigationShortcuts';
 
-/** The chat controller operations navigation needs. */
-type ChannelNavigationTarget = {
-  readonly getCurrentChannel: () => string | null;
-  readonly getFavoriteChannels: () => readonly string[];
-  readonly switchToChannel: (channel: string) => Promise<void>;
-};
 
 const ACTION_LABELS: { readonly [action in TmcNavigationAction]: string } = {
   previousAccount: 'Previous account',
   nextAccount: 'Next account',
-  previousChannel: 'Previous favorite channel',
-  nextChannel: 'Next favorite channel',
+  previousChannel: 'Previous channel',
+  nextChannel: 'Next channel',
 };
 
 /**
@@ -46,7 +41,7 @@ export function stepThrough(items: readonly string[], current: string | null, di
  * Wires the account/channel arrows above the chat, their keyboard shortcuts and
  * the panel where the shortcuts are changed.
  */
-export function initializeNavigation(tmc: TmcRendererPreloadApi, chat: ChannelNavigationTarget): { dispose: () => void } {
+export function initializeNavigation(tmc: TmcRendererPreloadApi, chat: TmcSwitcherChat): { switcher: TmcChannelSwitcher; dispose: () => void } {
   const nav = document.querySelector<HTMLElement>('[data-tmc-navigation]');
   const accountSelect = document.querySelector<HTMLSelectElement>('[data-tmc-account-select]');
   const accountLabel = document.querySelector<HTMLElement>('[data-tmc-nav-account-label]');
@@ -54,7 +49,9 @@ export function initializeNavigation(tmc: TmcRendererPreloadApi, chat: ChannelNa
   const list = document.querySelector<HTMLElement>('[data-tmc-shortcut-list]');
   const reset = document.querySelector<HTMLButtonElement>('[data-tmc-shortcuts-reset]');
   const status = document.querySelector<HTMLElement>('[data-tmc-shortcuts-status]');
-  if (!nav || !accountSelect || !accountLabel || !channelLabel || !list || !reset || !status) {
+  const switcherOpen = document.querySelector<HTMLButtonElement>('[data-tmc-channel-switcher-open]');
+  const switcherList = document.querySelector<HTMLElement>('[data-tmc-channel-switcher-list]');
+  if (!nav || !accountSelect || !accountLabel || !channelLabel || !list || !reset || !status || !switcherOpen || !switcherList) {
     throw new Error('Navigation markup is incomplete.');
   }
   const buttons = new Map<TmcNavigationAction, HTMLButtonElement>();
@@ -71,6 +68,9 @@ export function initializeNavigation(tmc: TmcRendererPreloadApi, chat: ChannelNa
   let saving = false;
   let capture: { readonly action: TmcNavigationAction; readonly slot: number } | null = null;
 
+  // `render` is declared below; the switcher calls it after each refresh.
+  const switcher = new TmcChannelSwitcher(tmc, chat, accountSelect, switcherOpen, switcherList, () => render());
+
   const accounts = (): string[] => Array.from(accountSelect.options, (option) => option.value).filter(Boolean);
 
   const run = (action: TmcNavigationAction): void => {
@@ -84,7 +84,7 @@ export function initializeNavigation(tmc: TmcRendererPreloadApi, chat: ChannelNa
       return;
     }
     const current = chat.getCurrentChannel();
-    const target = stepThrough(chat.getFavoriteChannels(), current, action === 'nextChannel' ? 1 : -1);
+    const target = stepThrough(switcher.order(), current, action === 'nextChannel' ? 1 : -1);
     if (target && target !== current) void chat.switchToChannel(target);
   };
 
@@ -92,12 +92,11 @@ export function initializeNavigation(tmc: TmcRendererPreloadApi, chat: ChannelNa
     const accountCount = accounts().length;
     const accountsUsable = !accountSelect.disabled && accountCount > 1;
     accountLabel.textContent = accountSelect.selectedOptions[0]?.textContent?.trim() || 'Account';
-    const favorites = chat.getFavoriteChannels();
+    const order = switcher.order();
     const current = chat.getCurrentChannel();
-    const position = current === null ? -1 : favorites.indexOf(current);
-    channelLabel.textContent = !favorites.length ? 'No favorites'
-      : position === -1 ? `Favorites (${favorites.length})` : `Favorite ${position + 1} of ${favorites.length}`;
-    const channelsUsable = favorites.length > 1 || (favorites.length === 1 && position === -1);
+    const position = current === null ? -1 : order.indexOf(current);
+    channelLabel.textContent = !order.length ? 'Channels' : position === -1 ? `Channels (${order.length})` : `${position + 1} of ${order.length}`;
+    const channelsUsable = order.length > 1 || (order.length === 1 && position === -1);
     for (const [action, button] of buttons) {
       const usable = action.endsWith('Account') ? accountsUsable : channelsUsable;
       button.disabled = !usable;
@@ -217,8 +216,10 @@ export function initializeNavigation(tmc: TmcRendererPreloadApi, chat: ChannelNa
 
   for (const [action, button] of buttons) button.addEventListener('click', () => run(action), listen);
   reset.addEventListener('click', () => { capture = null; void save(DEFAULT_NAVIGATION_SHORTCUTS, 'Defaults restored.'); }, listen);
-  for (const name of [TMC_ACCOUNT_CHANGED_EVENT, TMC_CHANNEL_CHANGED_EVENT, TMC_CHANNEL_STATE_CHANGED_EVENT]) {
-    window.addEventListener(name, render, listen);
+  window.addEventListener(TMC_CHANNEL_CHANGED_EVENT, render, listen);
+  // A different account or changed favorites/recent channels: read live states again.
+  for (const name of [TMC_ACCOUNT_CHANGED_EVENT, TMC_CHANNEL_STATE_CHANGED_EVENT]) {
+    window.addEventListener(name, () => { render(); void switcher.refresh(); }, listen);
   }
   // The switcher replaces options and toggles `disabled` while it loads or switches.
   const observer = new MutationObserver(render);
@@ -237,5 +238,6 @@ export function initializeNavigation(tmc: TmcRendererPreloadApi, chat: ChannelNa
     if (!lifetime.signal.aborted) status.textContent = 'Could not load keyboard shortcuts. Defaults are active; reopen the app to retry.';
   });
 
-  return { dispose: () => { observer.disconnect(); lifetime.abort(); } };
+  void switcher.refresh();
+  return { switcher, dispose: () => { observer.disconnect(); switcher.dispose(); lifetime.abort(); } };
 }

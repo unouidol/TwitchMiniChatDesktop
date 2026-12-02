@@ -47,7 +47,7 @@ shell.openExternal = async (target: string): Promise<void> => {
   }
   assert.equal(url.origin, backend.origin);
   assert.equal(url.pathname, '/oauth/start');
-  assert.equal(url.searchParams.get('feature'), 'emotes', 'Login asks for the emote scope');
+  assert.deepEqual(url.searchParams.getAll('feature'), ['emotes', 'follows'], 'Login asks for the emote and follows scopes');
   const nativePanels = BrowserWindow.getAllWindows().flatMap((window) => window.contentView.children);
   assert.ok(nativePanels.length > 0, 'The embedded PCG view must exist while login is open');
   for (const panel of nativePanels) {
@@ -108,7 +108,8 @@ const guardedFetch = globalThis.fetch;
 globalThis.fetch = (input, init) => {
   const original = new URL(input instanceof Request ? input.url : String(input));
   if (original.origin === 'https://id.twitch.tv' || original.origin === 'https://api.twitch.tv') {
-    assert.ok(['/oauth2/validate', '/helix/users', '/helix/chat/color', '/helix/chat/badges', '/helix/chat/badges/global', '/helix/chat/emotes', '/helix/chat/emotes/global', '/helix/chat/emotes/user'].includes(original.pathname));
+    assert.ok(['/oauth2/validate', '/helix/users', '/helix/chat/color', '/helix/chat/badges', '/helix/chat/badges/global', '/helix/chat/emotes', '/helix/chat/emotes/global', '/helix/chat/emotes/user',
+      '/helix/streams', '/helix/streams/followed', '/helix/search/channels'].includes(original.pathname));
     const local = new URL(`/twitch${original.pathname}`, backend.origin);
     local.search = original.search;
     return guardedFetch(local, init);

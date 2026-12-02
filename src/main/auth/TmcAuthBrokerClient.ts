@@ -196,10 +196,13 @@ function buildDesktopOAuthStartUrl(
   url.searchParams.set('slot', '0');
   url.searchParams.set('return_scheme', desktopReturnScheme);
   /*
-   * Asks the broker for user:read:emotes, which channel and personal emotes
-   * need. The backend allow-lists this feature; Android requests it too.
+   * Optional scopes the backend allow-lists: user:read:emotes for channel and
+   * personal emotes (Android requests it too), user:read:follows for followed
+   * live channels in the channel switcher.
    */
-  url.searchParams.set('feature', 'emotes');
+  url.searchParams.delete('feature');
+  url.searchParams.append('feature', 'emotes');
+  url.searchParams.append('feature', 'follows');
 
   /*
    * Extra parameters are ignored by the current Python backend, but are useful
