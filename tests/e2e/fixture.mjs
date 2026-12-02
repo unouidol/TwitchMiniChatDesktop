@@ -9,6 +9,7 @@ export async function startFixture() {
   const histories = [];
   const sentMessages = [];
   const emoteCalls = [];
+  const channelDirectoryCalls = [];
   const catalogBlockedRequests = [];
   const colorCalls = [];
   const playerCalls = [];
@@ -70,6 +71,16 @@ export async function startFixture() {
           colorCalls.push({ path: 'color', ids, profileId });
           if (colorGate) await colorGate;
           response.end(JSON.stringify({ data: colorUsers.filter((user) => ids.includes(user.id)).map((user) => ({ user_id: user.id, user_login: user.login, color: user.color })) }));
+          return;
+        }
+        if (url.pathname === '/twitch/helix/streams' || url.pathname === '/twitch/helix/search/channels') {
+          channelDirectoryCalls.push({ path: url.pathname, profileId, query: url.searchParams.get('query') });
+          // Fixture channel names contain hyphens, which Twitch logins cannot, so no stream is ever asked for them.
+          const data = url.pathname.endsWith('/streams') ? [] : [
+            { broadcaster_login: 'fixture_search_off', display_name: 'Fixture_Search_Off', is_live: false, title: '', game_name: '' },
+            { broadcaster_login: 'fixture_search_live', display_name: 'Fixture_Search_Live', is_live: true, title: 'Live now', game_name: 'Pokémon' },
+          ];
+          response.end(JSON.stringify({ data }));
           return;
         }
         let data;
@@ -227,7 +238,7 @@ export async function startFixture() {
   });
   return {
     origin: `http://127.0.0.1:${server.address().port}`,
-    requests, failures, chats, histories, sentMessages, emoteCalls, colorCalls, playerCalls, catalogBlockedRequests,
+    requests, failures, chats, histories, sentMessages, emoteCalls, channelDirectoryCalls, colorCalls, playerCalls, catalogBlockedRequests,
     setColorMessages: (enabled) => { colorMessages = enabled; },
     setMentionMessages: (enabled) => { mentionMessages = enabled; },
     sendMentionMessages: (mode = 'mentions') => {

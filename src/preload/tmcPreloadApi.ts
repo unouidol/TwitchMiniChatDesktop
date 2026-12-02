@@ -51,6 +51,7 @@ import type {
   TmcChatAppearance,
 } from '../shared/settings/TmcSettingsModels';
 import type { TmcNavigationShortcuts } from '../shared/settings/TmcNavigationShortcuts';
+import type { TmcChannelDirectory, TmcChannelSearchResult } from '../shared/channels/TmcChannelDirectory';
 
 /**
  * Authentication API exposed to the local renderer through the safe preload bridge.
@@ -128,6 +129,10 @@ type TmcAccountsPreloadApi = {
  * Per-account channel API exposed to the local renderer.
  */
 type TmcAccountChannelsPreloadApi = {
+  /** Live states of the active account's favorite, followed and recent channels. */
+  readonly getDirectory: (profileId: string) => Promise<TmcChannelDirectory>;
+  /** Twitch channels matching the text, live first. */
+  readonly search: (request: { readonly profileId: string; readonly query: string }) => Promise<TmcChannelSearchResult>;
   /**
    * Reads last/recent/favorite channels for the active account.
    */
@@ -467,6 +472,9 @@ const IPC_ACCOUNT_CHANNELS_ADD_RECENT = resolveIpcChannel(
   'tmc:account-channels:add-recent',
 );
 
+const IPC_ACCOUNT_CHANNELS_GET_DIRECTORY = resolveIpcChannel('ACCOUNT_CHANNELS_GET_DIRECTORY', 'tmc:account-channels:get-directory');
+const IPC_ACCOUNT_CHANNELS_SEARCH = resolveIpcChannel('ACCOUNT_CHANNELS_SEARCH', 'tmc:account-channels:search');
+
 const IPC_ACCOUNT_CHANNELS_TOGGLE_FAVORITE = resolveIpcChannel(
   'ACCOUNT_CHANNELS_TOGGLE_FAVORITE',
   'tmc:account-channels:toggle-favorite',
@@ -592,6 +600,10 @@ function createTmcPreloadApi(): TmcPreloadApi {
     },
 
     accountChannels: {
+      getDirectory: (profileId: string): Promise<TmcChannelDirectory> =>
+        ipcRenderer.invoke(IPC_ACCOUNT_CHANNELS_GET_DIRECTORY, profileId),
+      search: (request: { readonly profileId: string; readonly query: string }): Promise<TmcChannelSearchResult> =>
+        ipcRenderer.invoke(IPC_ACCOUNT_CHANNELS_SEARCH, request),
       getActiveState: async (): Promise<TmcActiveAccountChannelStateResult> => {
         return ipcRenderer.invoke(IPC_ACCOUNT_CHANNELS_GET_ACTIVE_STATE);
       },

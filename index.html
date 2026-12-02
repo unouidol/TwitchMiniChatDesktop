@@ -67,6 +67,10 @@
                 type="text"
                 autocomplete="off"
                 spellcheck="false"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls="channelSuggestions"
+                aria-expanded="false"
                 placeholder="Channel name"
                 required
               />
@@ -74,6 +78,8 @@
               <button id="openChannelButton" class="tmc-primary-button" type="submit">
                 Open channel
               </button>
+              <!-- Below the button, so closing the list never moves the button under a click. -->
+              <div class="tmc-channel-suggestions" id="channelSuggestions" role="listbox" aria-label="Matching channels" data-tmc-channel-suggestions hidden></div>
             </form>
             <button type="button" class="tmc-button tmc-button-secondary tmc-favorite-toggle-button" data-tmc-toggle-favorite-channel>
               Favorite current
@@ -122,18 +128,6 @@
         </aside>
 
         <section class="tmc-chat">
-          <nav class="tmc-chat-nav" aria-label="Account and channel navigation" data-tmc-navigation>
-            <div class="tmc-chat-nav-group">
-              <button type="button" class="tmc-chat-nav-button" data-tmc-nav="previousAccount" aria-label="Previous account" disabled>&#9664;</button>
-              <span class="tmc-chat-nav-label" data-tmc-nav-account-label>Account</span>
-              <button type="button" class="tmc-chat-nav-button" data-tmc-nav="nextAccount" aria-label="Next account" disabled>&#9654;</button>
-            </div>
-            <div class="tmc-chat-nav-group">
-              <button type="button" class="tmc-chat-nav-button" data-tmc-nav="previousChannel" aria-label="Previous favorite channel" disabled>&#9650;</button>
-              <span class="tmc-chat-nav-label" data-tmc-nav-channel-label>Favorites</span>
-              <button type="button" class="tmc-chat-nav-button" data-tmc-nav="nextChannel" aria-label="Next favorite channel" disabled>&#9660;</button>
-            </div>
-          </nav>
           <div class="tmc-chat-toolbar">
             <div class="tmc-chat-heading">
             <div class="tmc-chat-channel">
@@ -146,6 +140,21 @@
               <span class="tmc-live-toggle-icon" data-tmc-player-stop aria-hidden="true" hidden><svg viewBox="0 0 24 24" focusable="false"><rect fill="currentColor" x="6" y="6" width="12" height="12" rx="1" /></svg></span>
               <span data-tmc-player-toggle-label>Show live</span>
             </button>
+            </div>
+            <div class="tmc-chat-nav" role="group" aria-label="Account and channel navigation" data-tmc-navigation>
+              <div class="tmc-chat-nav-group">
+                <button type="button" class="tmc-chat-nav-button" data-tmc-nav="previousAccount" aria-label="Previous account" disabled>&#9664;</button>
+                <span class="tmc-chat-nav-label" data-tmc-nav-account-label>Account</span>
+                <button type="button" class="tmc-chat-nav-button" data-tmc-nav="nextAccount" aria-label="Next account" disabled>&#9654;</button>
+              </div>
+              <div class="tmc-chat-nav-group tmc-channel-switcher">
+                <button type="button" class="tmc-chat-nav-button" data-tmc-nav="previousChannel" aria-label="Previous channel" disabled>&#9650;</button>
+                <button type="button" class="tmc-chat-nav-menu" data-tmc-channel-switcher-open aria-haspopup="listbox" aria-expanded="false" aria-controls="channelSwitcherList">
+                  <span data-tmc-nav-channel-label>Channels</span> <span aria-hidden="true">&#9662;</span>
+                </button>
+                <button type="button" class="tmc-chat-nav-button" data-tmc-nav="nextChannel" aria-label="Next channel" disabled>&#9660;</button>
+                <div class="tmc-channel-switcher-popup" id="channelSwitcherList" role="listbox" aria-label="Channels" tabindex="-1" data-tmc-channel-switcher-list hidden></div>
+              </div>
             </div>
             <div class="tmc-chat-actions">
             <button type="button" class="tmc-button tmc-button-secondary" data-tmc-search-toggle aria-expanded="false" aria-controls="chatSearchPanel" title="Search loaded chat (Ctrl+F)">Search</button>

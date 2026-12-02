@@ -11,6 +11,7 @@ import { initializeChatAppearance } from '../chat/initializeChatAppearance';
 import { initializeLivePlayer } from '../player/initializeLivePlayer';
 import { initializeWelcome } from '../welcome/initializeWelcome';
 import { initializeNavigation } from '../navigation/initializeNavigation';
+import { initializeChannelSuggestions } from '../channels/initializeChannelSuggestions';
 import type { TmcRendererPreloadApi } from '../TmcRendererPreloadApi';
 
 /**
@@ -42,7 +43,8 @@ export async function bootstrapRenderer(): Promise<void> {
 
   initializeAccountSwitcher(tmc);
   const navigation = initializeNavigation(tmc, chatController);
-  window.addEventListener('pagehide', () => navigation.dispose(), { once: true });
+  const suggestions = initializeChannelSuggestions(tmc, navigation.switcher);
+  window.addEventListener('pagehide', () => { suggestions.dispose(); navigation.dispose(); }, { once: true });
   window.addEventListener('pagehide', () => chatController.dispose(), { once: true });
 
   try {

@@ -80,13 +80,15 @@ export async function exerciseEmotePicker(browser, fixture, evidence, readNative
   assert.equal(await input.getValue(), 'new Keepo Keepo message');
   assert.equal(fixture.sentMessages.length, 1, 'Choosing an emote must not send a chat message');
   assert.equal((await browser.$$('[data-tmc-emote-section="favorites"] .tmc-emote-choice')).length, 0, 'Unsent choices do not populate favorites');
-  const requests = fixture.emoteCalls.length;
+  // Token validation is shared with colors, badges and live states; count catalog reads only.
+  const catalogReads = () => fixture.emoteCalls.filter((call) => call.path.includes('/chat/emotes')).length;
+  const requests = catalogReads();
   await trigger.click();
   await panel.waitForDisplayed({ reverse: true });
   assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
   await trigger.click();
   await browser.$('.tmc-emote-choice[aria-label="Keepo"]').waitForDisplayed();
-  assert.equal(fixture.emoteCalls.length, requests, 'Same-account reopen uses the temporary catalog store');
+  assert.equal(catalogReads(), requests, 'Same-account reopen uses the temporary catalog store');
   await browser.keys('Escape');
   await panel.waitForDisplayed({ reverse: true });
   assert.equal(await input.isFocused(), true);

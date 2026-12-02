@@ -40,6 +40,7 @@ import type {
   TmcChatAppearance,
 } from '../shared/settings/TmcSettingsModels';
 import type { TmcNavigationShortcuts } from '../shared/settings/TmcNavigationShortcuts';
+import type { TmcChannelDirectory, TmcChannelSearchResult } from '../shared/channels/TmcChannelDirectory';
 import type {
   TmcPcgActivateRequest,
   TmcPcgBoundsRequest,
@@ -80,6 +81,8 @@ export type TmcRendererPreloadApi = {
    * Per-account channel operations available to the local UI.
    */
   readonly accountChannels: {
+    readonly getDirectory: (profileId: string) => Promise<TmcChannelDirectory>;
+    readonly search: (request: { readonly profileId: string; readonly query: string }) => Promise<TmcChannelSearchResult>;
     readonly getActiveState: () => Promise<TmcActiveAccountChannelStateResult>;
     readonly setLast: (
       request: TmcSetLastChannelRequest,
