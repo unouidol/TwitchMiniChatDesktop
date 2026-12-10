@@ -4,9 +4,10 @@ import type { TmcWelcomeSnapshot, TmcWelcomeReason } from '../../shared/app/TmcW
 
 type WelcomeState = { seenVersion: string | null; noticedVersion: string | null; release: DesktopRelease | null; lastAttempt: number | null };
 const empty: WelcomeState = { seenVersion: null, noticedVersion: null, release: null, lastAttempt: null };
-const CHECK_INTERVAL_MS = 86400000;
-/** How often a running app looks whether its daily check is due; sleep and clock changes only delay it. */
-const DUE_POLL_MS = 3600000;
+/** At most one automatic release request per hour (one of GitHub's 60 unauthenticated requests per IP per hour). */
+const CHECK_INTERVAL_MS = 3600000;
+/** How often a running app looks whether its hourly check is due; sleep and clock changes only delay it. */
+const DUE_POLL_MS = 300000;
 /** Repeats a callback until the returned function is called. */
 export type TmcWelcomeTimer = (callback: () => void, intervalMs: number) => () => void;
 /** The background poll never keeps the process alive on its own. */
@@ -67,7 +68,7 @@ export class TmcWelcomeService {
     const value = this.snapshot(this.startup); this.startup = null;
     if (this.automaticChecks) {
       this.checkIfDue();
-      // An app left open for days still learns about a release, once a day.
+      // An app left open still learns about a release within about an hour.
       if (!this.stopTimer && !this.stopped) this.stopTimer = this.timer(() => this.checkIfDue(), DUE_POLL_MS);
     }
     return value;

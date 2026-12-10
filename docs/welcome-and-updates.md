@@ -47,10 +47,17 @@ and attempt time. Writes are serialized by the welcome service; unreadable or
 invalid state is preserved rather than silently overwritten. No authentication
 is stored there. Snapshot sequence numbers reject stale renderer responses.
 
-Automatic checks run only for **packaged stable versions**, at most once per 24
-hours: at startup, and while the app stays open (an hourly timer looks whether a
-day has passed, so sleep or clock changes only delay it; the timer never keeps the
-process alive). Attempts are recorded before networking, including failed
+Automatic checks run only for **packaged stable versions**, at most once per
+hour: at startup, and while the app stays open (a five-minute timer looks whether
+an hour has passed, so sleep or clock changes only delay it; the timer never keeps
+the process alive). Until 1.1.3 the bound was 24 hours; the maintainer found a day
+too slow to learn of a release (2026-12-10). A server push was considered and not
+done: the desktop has no channel that reaches a running app (Firebase is Android
+only, and there is no persistent backend connection), and a closed app would still
+have to check at startup. One request per hour per installation stays far inside
+GitHub's limit of 60 unauthenticated requests per hour per IP; only many
+installations behind one address could approach it, and a failed check is
+recorded as failed, never as up to date. Attempts are recorded before networking, including failed
 attempts; a clock moved backwards does not disable checks indefinitely. Dev and
 prerelease builds make no automatic request. **Check for updates** works manually
 in these builds, coalesces concurrent calls and bounds attempts to one per minute.
@@ -81,7 +88,7 @@ the quiet-moment rule keeps the original concern about interrupting chat.
 ## Verification boundaries
 
 Focused tests exercise numeric versions, strict installer identity, anonymous
-transport, size/deadline failures, daily/manual bounds, coalescing, persistence,
+transport, size/deadline failures, hourly/manual bounds, coalescing, persistence,
 offline/corrupt-file behavior, cancellation, trusted IPC and a persistent modal
 opening failure. The Windows synthetic scenario substitutes only the public
 metadata HTTP boundary with a local fixture; existing network guards remain
