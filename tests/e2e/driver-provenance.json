@@ -1,13 +1,13 @@
 {
-  "electronVersion": "43.8.12",
+  "electronVersion": "43.9.2",
   "chromiumVersion": "150.0.7871.250",
   "driverVersion": "150.0.7871.250",
   "platform": "win32",
   "architecture": "x64",
-  "sourceUrl": "https://github.com/electron/electron/releases/download/v43.8.12/chromedriver-v43.8.12-win32-x64.zip",
-  "checksumUrl": "https://github.com/electron/electron/releases/download/v43.8.12/SHASUMS256.txt",
-  "releaseMetadataUrl": "https://api.github.com/repos/electron/electron/releases/tags/v43.8.12",
-  "archiveSha256": "d0d147d10f47ee6a9ff9f40544295f91a17e7b5f4aa6362622e854f0824054a0",
-  "binarySha256": "d4363f1ff783ac8d26dfa92fa7fe6ca88b30f18b2658518ca1bb044ee513b90a",
-  "binaryDigestProvenance": "SHA-256 of chromedriver.exe extracted by Windows Expand-Archive only after archive verification against the official release SHASUMS256.txt and matching GitHub asset digest on 2026-11-24; not a checksum of an arbitrary cached binary."
+  "sourceUrl": "https://github.com/electron/electron/releases/download/v43.9.2/chromedriver-v43.9.2-win32-x64.zip",
+  "checksumUrl": "https://github.com/electron/electron/releases/download/v43.9.2/SHASUMS256.txt",
+  "releaseMetadataUrl": "https://api.github.com/repos/electron/electron/releases/tags/v43.9.2",
+  "archiveSha256": "147db5c5af60cb51cf332756f135834287e72ca1475838f72d1dda75213b6a16",
+  "binarySha256": "b99e09012778518427a99dcc09a6e442d081bca7f51a8e9acba8e214950582b8",
+  "binaryDigestProvenance": "SHA-256 of chromedriver.exe extracted from the official archive after verifying the archive against the official release SHASUMS256.txt on 2026-12-10 (the GitHub asset digest was not reachable from that session); not a checksum of an arbitrary cached binary. Chromium and driver version 150.0.7871.250 read from the binary, confirmed by the E2E version assertions."
 }
