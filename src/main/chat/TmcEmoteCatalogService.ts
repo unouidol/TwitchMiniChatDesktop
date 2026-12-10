@@ -4,6 +4,7 @@ import type { TmcCatalogEmote, TmcEmoteCatalog } from '../../shared/chat/TmcEmot
 import { TMC_EMOTE_FAVORITES_LIMIT } from '../../shared/chat/TmcEmoteCatalog';
 import type { JsonFileStore } from '../storage/JsonFileStore';
 import { twitchEmoteImageUrl, type TmcMessageFragment } from '../../shared/chat/TmcMessageContent';
+import { trimToNewest } from '../../shared/collections/trimToNewest';
 
 type RecordValue = Record<string, unknown>;
 const record = (value: unknown): value is RecordValue => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -45,7 +46,7 @@ export class TmcEmoteCatalogService {
       this.assertCurrent(session);
       this.cache.delete(profileId);
       this.cache.set(profileId, { key, expires: Date.now() + 300000, catalog });
-      while (this.cache.size > 8) this.cache.delete(this.cache.keys().next().value);
+      trimToNewest(this.cache, 8);
       return catalog;
     }).finally(() => this.pending.delete(key));
     this.pending.set(key, operation);

@@ -4,6 +4,7 @@ import type { TmcAccountChannelState } from '../../shared/channels/TmcAccountCha
 import {
   isChannelLogin, type TmcChannelDirectory, type TmcChannelEntry, type TmcChannelSearchResult,
 } from '../../shared/channels/TmcChannelDirectory';
+import { trimToNewest } from '../../shared/collections/trimToNewest';
 
 const object = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 /** Live states change slowly enough that the switcher can reuse them for a while. */
@@ -146,7 +147,7 @@ export class TmcChannelDirectoryService {
     const loading = load().then((value) => {
       cache.delete(key);
       cache.set(key, { value, expires: this.now() + ttl });
-      while (cache.size > MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value);
+      trimToNewest(cache, MAX_CACHE_ENTRIES);
       return value;
     }).finally(() => pending.delete(key));
     pending.set(key, loading);

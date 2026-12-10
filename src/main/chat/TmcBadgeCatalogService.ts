@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { TmcAuthSession } from '../auth/TmcAuthSessionStore';
 import { isTwitchBadgeImage, readChatBadges, type TmcBadgeCatalog, type TmcBadgeImage, type TmcBadgeRequest } from '../../shared/chat/TmcChatBadges';
+import { trimToNewest } from '../../shared/collections/trimToNewest';
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const safeFailureReasons = new Set(['Badge provider unavailable.', 'Invalid badge response.', 'Invalid badge identity.',
@@ -29,7 +30,7 @@ export class TmcBadgeCatalogService {
       loading = this.load(session, request).then((catalog) => {
         this.cache.delete(key);
         this.cache.set(key, { catalog, expires: Date.now() + (catalog.status === 'ready' ? 1800000 : 30000) });
-        while (this.cache.size > 8) this.cache.delete(this.cache.keys().next().value);
+        trimToNewest(this.cache, 8);
         return catalog;
       }).finally(() => this.pending.delete(key));
       this.pending.set(key, loading);

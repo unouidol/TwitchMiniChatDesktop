@@ -1,6 +1,7 @@
 import type { TmcRendererPreloadApi } from '../TmcRendererPreloadApi';
 import { readTwitchNameColor } from '../../shared/chat/TmcChatNameColor';
 import { isTwitchLogin } from '../../shared/chat/TmcUserColors';
+import { trimToNewest } from '../../shared/collections/trimToNewest';
 
 /** DOM-only enrichment. The main service owns provider/cache decisions. */
 export class TmcChatNameColorController {
@@ -42,7 +43,7 @@ export class TmcChatNameColorController {
         else if (isTwitchLogin(username) && (!this.attempted.has(username) || this.inFlightNames.has(username))) this.authors.set(author, username);
       }
     }
-    while (this.authors.size > 1000) this.authors.delete(this.authors.keys().next().value);
+    trimToNewest(this.authors, 1000);
     if (this.timer !== null || !this.authors.size) return;
     this.timer = setTimeout(() => {
       this.timer = null;
@@ -55,7 +56,7 @@ export class TmcChatNameColorController {
     if (this.known.get(username)?.provided && !provided) return;
     this.known.delete(username);
     this.known.set(username, { color, provided });
-    while (this.known.size > 1000) this.known.delete(this.known.keys().next().value);
+    trimToNewest(this.known, 1000);
   }
 
   private profileId(): string {
