@@ -34,7 +34,7 @@ test('anonymous transport distinguishes unpublished, rate limits, malformed and 
   assert.equal(await fetchDesktopRelease(async () => new Response(null, { status: 404 })), null);
   for (const response of [new Response(null, { status: 403 }), new Response('{broken'), new Response('x'.repeat(256 * 1024 + 1))]) await assert.rejects(fetchDesktopRelease(async () => response));
 });
-test('welcome is claimed once; daily checks and offline failures retain known updates', async (context) => {
+test('welcome is claimed once; hourly checks and offline failures retain known updates', async (context) => {
   const disk = await store(context); let now = 100000000; let calls = 0;
   const service = new TmcWelcomeService(disk.value, '1.0.0', true, () => {}, async () => { calls++; return release; }, () => now);
   assert.equal((await service.start()).startup, 'first'); await service.check(); assert.equal(calls, 1);
@@ -42,7 +42,7 @@ test('welcome is claimed once; daily checks and offline failures retain known up
   const restart = new TmcWelcomeService(disk.value, '1.0.0', true, () => {}, async () => { calls++; throw new Error('offline'); }, () => now);
   // The first session's check already announced 2.0.0, so this start does not repeat it.
   assert.equal((await restart.start()).startup, null); assert.equal(calls, 1);
-  now += 86400000; await restart.check(); assert.equal(calls, 2);
+  now += 3600000; await restart.check(); assert.equal(calls, 2);
   assert.equal((await restart.getState()).checkState, 'failed'); assert.equal((await restart.getState()).availableVersion, '2.0.0');
   assert.equal((await restart.start()).startup, null); restart.dispose();
 });
@@ -77,22 +77,22 @@ test('the shared request deadline interrupts a stalled response body', async (co
   }))), /Body aborted by deadline/);
 });
 
-test('a running app checks once a day and announces a newly found release once', async (context) => {
+test('a running app checks once an hour and announces a newly found release once', async (context) => {
   const disk = await store(context); let now = 100000000; let calls = 0; let tick = null; let stopped = 0; let next = null;
   const announced = [];
-  const timer = (callback, interval) => { assert.equal(interval, 3600000); tick = callback; return () => { stopped++; }; };
+  const timer = (callback, interval) => { assert.equal(interval, 300000); tick = callback; return () => { stopped++; }; };
   const service = new TmcWelcomeService(disk.value, '1.0.0', true, (value) => { if (value.startup) announced.push(value); },
     async () => { calls++; return next; }, () => now, timer);
   const settle = async () => { for (let index = 0; index < 50; index++) await new Promise((resolve) => setTimeout(resolve, 1)); };
   assert.equal((await service.start()).startup, 'first');
   await settle();
   assert.equal(calls, 1, 'startup check');
-  now += 3600000; tick(); await settle();
-  assert.equal(calls, 1, 'not due within a day');
-  next = release; now += 86400000; tick(); await settle();
-  assert.equal(calls, 2, 'due after a day');
+  now += 3540000; tick(); await settle();
+  assert.equal(calls, 1, 'not due within an hour');
+  next = release; now += 60000; tick(); await settle();
+  assert.equal(calls, 2, 'due after an hour');
   assert.deepEqual(announced.map((value) => [value.startup, value.availableVersion]), [['available', '2.0.0']]);
-  now += 86400000; tick(); await settle();
+  now += 3600000; tick(); await settle();
   assert.equal(calls, 3);
   assert.equal(announced.length, 1, 'the same release is announced once');
   service.dispose(); assert.equal(stopped, 1);

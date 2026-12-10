@@ -34,7 +34,7 @@ export function initializeWelcome(tmc: TmcRendererPreloadApi): { dispose: () => 
       : value.checkState === 'failed' ? 'Could not check for updates. You can try again later.'
       : value.checkState === 'unpublished' ? 'No public stable Windows release is available yet.'
       : value.checkState === 'checked' ? 'No newer Windows version was found at the last check.'
-      : value.automaticChecks ? 'Updates are checked in the background, at most once a day.' : 'Automatic checks are off in development builds. You can check manually.';
+      : value.automaticChecks ? 'Updates are checked in the background, at most once an hour.' : 'Automatic checks are off in development builds. You can check manually.';
   };
   const open = async (): Promise<void> => {
     if (opening || isLocalDialogVisible() || lifetime.signal.aborted) return;
