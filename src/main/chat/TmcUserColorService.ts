@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { TmcAuthSession } from '../auth/TmcAuthSessionStore';
 import { readTwitchNameColor } from '../../shared/chat/TmcChatNameColor';
 import { isTwitchLogin, type TmcUserColorsRequest, type TmcUserColorsResult } from '../../shared/chat/TmcUserColors';
+import { trimToNewest } from '../../shared/collections/trimToNewest';
 
 type ColorContext = { colors: Map<string, { color: string | null; expires: number }>; cooldown: number };
 const object = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -22,7 +23,7 @@ export class TmcUserColorService {
     const context = this.contexts.get(key) || { colors: new Map(), cooldown: 0 };
     if (!this.contexts.has(key)) {
       this.contexts.set(key, context);
-      while (this.contexts.size > 8) this.contexts.delete(this.contexts.keys().next().value);
+      trimToNewest(this.contexts, 8);
     }
     const missing = names.filter((name) => (context.colors.get(name)?.expires || 0) <= Date.now());
     if (missing.length && context.cooldown <= Date.now()) {
@@ -102,7 +103,7 @@ export class TmcUserColorService {
         context.colors.delete(name);
         context.colors.set(name, { color, expires: Date.now() + (color ? 1800000 : 300000) });
       }
-      while (context.colors.size > 1000) context.colors.delete(context.colors.keys().next().value);
+      trimToNewest(context.colors, 1000);
     } catch {
       context.cooldown = Date.now() + 30000;
       console.warn('[TMC Chat] User colors unavailable; readable fallback colors retained.');

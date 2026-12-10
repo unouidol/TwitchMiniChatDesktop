@@ -1,5 +1,6 @@
 import { isTwitchBadgeImage, type TmcBadgeCatalog } from '../../shared/chat/TmcChatBadges';
 import type { TmcRendererPreloadApi } from '../TmcRendererPreloadApi';
+import { trimToNewest } from '../../shared/collections/trimToNewest';
 
 /** Enrich only newly added badge containers, with bounded pending DOM references. */
 export class TmcChatBadgeController {
@@ -21,7 +22,7 @@ export class TmcChatBadgeController {
       const container = author.parentElement?.querySelector<HTMLElement>('.tmc-chat-badges');
       if (container?.childElementCount) this.containers.add(container);
     }
-    while (this.containers.size > 1000) this.containers.delete(this.containers.values().next().value);
+    trimToNewest(this.containers, 1000);
     if (!this.containers.size) return;
     if (this.catalog && this.expires > Date.now()) { this.apply(); return; }
     if (this.pending) return;

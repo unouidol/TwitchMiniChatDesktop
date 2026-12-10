@@ -23,6 +23,7 @@ import { appendLocalMessage as appendLocalChatMessage } from './appendLocalMessa
 import { renderHistoryMessages } from './renderHistoryMessages';
 import { formatChatTime } from './formatChatTime';
 import { TmcChatScrollController } from './TmcChatScrollController';
+import { trimToNewest } from '../../shared/collections/trimToNewest';
 
 /**
  * Window event emitted after a Twitch login completes successfully.
@@ -248,7 +249,7 @@ export class TmcChannelChatController {
     if (!isTwitchLogin(login)) return;
     this.completionUsers.delete(login);
     this.completionUsers.add(login);
-    while (this.completionUsers.size > 1000) this.completionUsers.delete(this.completionUsers.values().next().value);
+    trimToNewest(this.completionUsers, 1000);
   }
 
   notifyViewportChanged(): void {
