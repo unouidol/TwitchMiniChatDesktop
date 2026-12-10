@@ -446,7 +446,7 @@ are unchanged. This does not establish packaged-app behavior or full startup par
 
 Dependencies: `webdriverio` 10.2.0 (WebDriver client/driver lifecycle, Node
 24.22.1 or later within 24.x) and `ws` 8.23.0 (loopback IRC fixture). Electron is
-43.8.12; ChromeDriver 150.0.7871.250 matches its actual Chromium version.
+43.9.2; ChromeDriver 150.0.7871.250 matches its actual Chromium version.
 No scaffolding wizard or new unit runner is needed. Dependency/runtime setup may
 download Electron from official distribution services; WDIO automatic acquisition
 is bypassed by the explicit binaries.
@@ -465,9 +465,11 @@ npm run test:e2e
 ```
 
 The setup utility downloads only the Windows x64 ChromeDriver ZIP from the
-[official Electron 43.8.12 release](https://github.com/electron/electron/releases/tag/v43.8.12).
+[official Electron 43.9.2 release](https://github.com/electron/electron/releases/tag/v43.9.2).
 `tests/e2e/driver-provenance.json` pins its source URL and SHA-256 from the official
-`SHASUMS256.txt`, independently corroborated by the GitHub release asset digest.
+`SHASUMS256.txt`. For 43.8.12 the pin was also corroborated by the GitHub release
+asset digest; for 43.9.2 (2026-12-10) that API was not reachable from the session
+that made the pin, so only `SHASUMS256.txt` backs it.
 Only after checking the archive does PowerShell 7 `Expand-Archive` extract it.
 The executable digest is derived from that authenticated archive, **not** an
 arbitrary cached file; it is also pinned and checked after provisioning.
