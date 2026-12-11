@@ -346,7 +346,7 @@ try {
   await closeApplication(first);
   const firstNetwork = await readNetworkEvidence('first');
   const restarted = await launch('restart');
-  await verifyAppearanceRestart(browser);
+  await verifyAppearanceRestart(browser, fixture);
   await browser.waitUntil(async () => (await browser.$('.tmc-pcg-panel').getAttribute('data-tmc-pcg-twitch-auth')) === 'session-present');
   assert.notEqual(restarted.pid, first.pid);
   assert.deepEqual(restarted.savedProfiles, ['B']);

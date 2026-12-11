@@ -37,6 +37,11 @@ import { registerWelcomeIpcHandlers } from './registerWelcomeIpcHandlers';
 import path from 'node:path';
 import { TmcTwitchWebSessions } from '../web/TmcTwitchWebSessions';
 import { broadcastToWindows } from '../windows/broadcastToWindows';
+import { TmcSmartCatchStore } from '../smartCatch/TmcSmartCatchStore';
+import { TmcSmartCatchService } from '../smartCatch/TmcSmartCatchService';
+import { loadBundledPokemonCatalog } from '../smartCatch/TmcPokemonCatalog';
+import { readPcgInventory } from '../smartCatch/readPcgInventory';
+import { registerSmartCatchIpcHandlers } from './registerSmartCatchIpcHandlers';
 import { TmcTwitchWebSignOut } from '../web/TmcTwitchWebSignOut';
 
 /**
@@ -85,12 +90,23 @@ export async function registerIpcHandlers(
   registerUserColorIpcHandlers(new TmcUserColorService(() => accountRegistry.getActiveSession()));
   registerChatLinkIpcHandlers();
   registerBadgeIpcHandlers(new TmcBadgeCatalogService(() => accountRegistry.getActiveSession()));
+  const smartCatchStore = new TmcSmartCatchStore(app.getPath('userData'));
+  const smartCatch = new TmcSmartCatchService(loadBundledPokemonCatalog(), smartCatchStore,
+    () => accountRegistry.listAccounts().accounts,
+    (profileId) => readPcgInventory(pcgSessionManager.buildPartition(profileId)),
+    () => broadcastToWindows(TMC_IPC_CHANNELS.SMART_CATCH_CHANGED, null));
+  // Data of accounts removed in an earlier session is dropped at startup.
+  await smartCatchStore.retainProfiles(accountRegistry.listAccounts().accounts.map((account) => account.profileId));
   const chatController = registerChatIpcHandlers(runtimeConfig, accountRegistry, (message) => ({
     ...message,
     ...(message.isSelf && message.id.startsWith('local-self-') ? { fragments: emoteCatalog.outgoingFragments(message) } : {}),
     attention: chatAttention({ ...message, author: message.username }, accountRegistry.getActiveSession()),
   }),
-    (profileId, message) => emoteCatalog.recordSent(profileId, message));
+    (profileId, message) => emoteCatalog.recordSent(profileId, message),
+    (message) => {
+      smartCatch.observeChatMessage(message).catch(() => console.warn('[TMC Smart Catch] Buddy could not be saved.'));
+    });
+  registerSmartCatchIpcHandlers(smartCatch, accountRegistry, chatController);
   const player = new TmcPlayerManager(() => accountRegistry.getActiveSession()?.profileId || null, (status) => {
     broadcastToWindows(TMC_IPC_CHANNELS.PLAYER_CHANGED, status);
   }, webSessions);
