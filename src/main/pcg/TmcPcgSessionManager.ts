@@ -37,6 +37,9 @@ const TWITCH_AUTH_HOSTS = new Set([
  * This manager only loads the configured PCG URL in a WebContentsView. It does
  * not inspect DOM, inject probes, send chat commands, queue gameplay actions,
  * or automate PCG. The renderer owns layout measurement and sends bounds here.
+ * The one reader of PCG's page is Smart Catch's `readPcgInventory`, which runs
+ * only when the user clicks `Register inventory`, reads the Inventory tab's
+ * ball counts and gives the page nothing back.
  */
 export class TmcPcgSessionManager {
   private status: TmcPcgStatus = {

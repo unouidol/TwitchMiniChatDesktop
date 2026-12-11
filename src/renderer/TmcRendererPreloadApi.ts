@@ -5,6 +5,7 @@ import type {
   TmcSetActiveAccountRequest,
 } from '../shared/accounts/TmcAccountModels';
 import type { TmcAppInfo } from '../shared/app/TmcAppInfo';
+import type { TmcRegisterInventoryResult, TmcSmartCatchState, TmcThrowBallRequest } from '../shared/smartCatch/TmcSmartCatchModels';
 import type { TmcWelcomeApi } from '../shared/app/TmcWelcome';
 import type { TmcEmoteCatalog, TmcEmoteCatalogRequest } from '../shared/chat/TmcEmoteCatalog';
 import type { TmcUserColorsRequest, TmcUserColorsResult } from '../shared/chat/TmcUserColors';
@@ -52,6 +53,12 @@ import type {
  */
 export type TmcRendererPreloadApi = {
   readonly welcome: TmcWelcomeApi;
+  readonly smartCatch: {
+    readonly getState: (profileId: string) => Promise<TmcSmartCatchState>;
+    readonly registerInventory: (profileId: string) => Promise<TmcRegisterInventoryResult>;
+    readonly throwBall: (request: TmcThrowBallRequest) => Promise<void>;
+    readonly onChanged: (callback: () => void) => () => void;
+  };
   readonly emotes: { readonly getCatalog: (request: TmcEmoteCatalogRequest) => Promise<TmcEmoteCatalog> };
   /**
    * Returns basic application information for the local UI.

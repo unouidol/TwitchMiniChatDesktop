@@ -4,6 +4,7 @@
   type IpcRendererEvent,
 } from 'electron';
 
+import type { TmcRegisterInventoryResult, TmcSmartCatchState, TmcThrowBallRequest } from '../shared/smartCatch/TmcSmartCatchModels';
 import type {
   TmcAccountListResult,
   TmcActiveAccountResult,
@@ -299,6 +300,12 @@ type TmcPcgPreloadApi = {
  */
 type TmcPreloadApi = {
   readonly welcome: TmcWelcomeApi;
+  readonly smartCatch: {
+    readonly getState: (profileId: string) => Promise<TmcSmartCatchState>;
+    readonly registerInventory: (profileId: string) => Promise<TmcRegisterInventoryResult>;
+    readonly throwBall: (request: TmcThrowBallRequest) => Promise<void>;
+    readonly onChanged: (callback: () => void) => () => void;
+  };
   readonly emotes: { readonly getCatalog: (request: TmcEmoteCatalogRequest) => Promise<TmcEmoteCatalog> };
   /**
    * Returns basic application information for the local UI.
@@ -738,6 +745,14 @@ function createTmcPreloadApi(): TmcPreloadApi {
       setMode: (request: TmcPlayerContext & { mode: TmcPlayerMode }): Promise<TmcPlayerStatus> => ipcRenderer.invoke(TMC_IPC_CHANNELS.PLAYER_MODE, request),
       close: (request: TmcPlayerContext): Promise<TmcPlayerStatus> => ipcRenderer.invoke(TMC_IPC_CHANNELS.PLAYER_CLOSE, request),
       onStatusChanged: (callback: (status: TmcPlayerStatus) => void): (() => void) => subscribeToIpcEvent(TMC_IPC_CHANNELS.PLAYER_CHANGED, callback),
+    },
+
+    smartCatch: {
+      getState: (profileId: string): Promise<TmcSmartCatchState> => ipcRenderer.invoke(TMC_IPC_CHANNELS.SMART_CATCH_GET, profileId),
+      registerInventory: (profileId: string): Promise<TmcRegisterInventoryResult> =>
+        ipcRenderer.invoke(TMC_IPC_CHANNELS.SMART_CATCH_REGISTER_INVENTORY, profileId),
+      throwBall: (request: TmcThrowBallRequest): Promise<void> => ipcRenderer.invoke(TMC_IPC_CHANNELS.SMART_CATCH_THROW, request),
+      onChanged: (callback: () => void): (() => void) => subscribeToIpcEvent<null>(TMC_IPC_CHANNELS.SMART_CATCH_CHANGED, () => callback()),
     },
 
     pcg: {

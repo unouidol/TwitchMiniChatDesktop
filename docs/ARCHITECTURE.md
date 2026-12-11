@@ -611,6 +611,43 @@ not shown the retention, so the first estimate called it unconfirmed; only the
 real application did. The retainer of the abandoned views was not identified;
 the fix keeps and reuses or explicitly closes every view instead.
 
+## Smart Catch
+
+Port of the Android Quick Catch / Smart Catch panel (TwitchMiniChat `main-v5`
+at `f113c9b`): it suggests Poké Balls for the active PCG spawn and shows the
+account's ball counts. It observes and recommends; the user decides. One click
+on a ball sends exactly that one `!pokecatch …` command, through the
+composer's own checks (`TmcChatIpcController.sendUserMessage`: active account,
+channel, connected live chat), never retried or queued. Nothing is sent from a
+spawn, a timer, a refresh or an inventory read.
+
+- **Spawn.** `TmcSmartCatchService` reads `A wild <name> appears` from
+  `pokemoncommunitygame` in live chat (any channel: PCG announces the same spawn
+  everywhere) and keeps it for 90 seconds, merging repeats like Android's
+  `SmartCatchSpawnMergePolicy`. History and push notifications are not sources
+  on the desktop.
+- **Pokémon data.** `src/main/smartCatch/smart-catch-pokemon.json` is generated
+  from the Android catalogs by `tools/generate-smart-catch-pokemon.mjs` and names
+  the Android commit and both inputs' SHA-256. Lookup is the canonical name, then
+  an alias owned by one entry only; a name not found still opens the panel with
+  the standard balls.
+- **Buddy.** `@<login> Buddy: <name> (Lvl N)` from the PCG bot, stored for the
+  account with that login, drives Friend Ball.
+- **Scoring.** `src/shared/smartCatch/TmcSmartCatch.ts`, the same scores, time
+  windows and reason texts as Android `CatchBallRecommender`. Repeat Ball is
+  never suggested: it needs the Pokédex reading, not ported yet.
+- **Inventory.** `readPcgInventory` runs only on `Register inventory`. The main
+  process executes a read-only script in this account's PCG extension frames
+  (`https://*.ext-twitch.tv`, never `supervisor.`), with the Android probe's
+  selectors, and gets plain data back; the page gets no channel to TMC.
+  Unlike Android it requires the `Ball` heading instead of falling back to the
+  first item grid, because there is no separate tab scout to confirm the tab.
+  It reads twice, 1.5 s apart, and accepts only identical answers. The answer is
+  validated (names ending in "ball", bounded integer counts, at most 64 kinds).
+  Counts shown are registered minus thrown since, per account, in
+  `tmc-smart-catch.json`; registering again resets them. Data of accounts no
+  longer on the computer is dropped at the next start.
+
 ## Known gaps to address incrementally
 
 - Restores still run sequentially before window creation. The timeout is ten seconds

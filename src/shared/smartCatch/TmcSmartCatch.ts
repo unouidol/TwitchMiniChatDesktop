@@ -1,0 +1,319 @@
+/**
+ * Smart Catch: suggests Poké Balls for the active PCG spawn.
+ *
+ * Ported from the Android app (TwitchMiniChat `main-v5` at f113c9b):
+ * `CatchBallCatalog`, `CatchBallRecommender`, `SpawnMessageParser`,
+ * `BuddyMessageParser`, `PcgPokemonNameNormalizer`,
+ * `QuickCatchRecommendationProvider` and the Smart-row filter of
+ * `QuickCatchMenuBuilder`. Scores, windows and reasons are kept identical so both
+ * apps recommend the same balls; change them on both sides together.
+ *
+ * Desktop scope differs in one way: there is no Pokédex reading yet, so
+ * "already caught" is always unknown and Repeat Ball is never recommended.
+ */
+
+/** PCG's chat bot; only its messages announce spawns and buddies. */
+export const PCG_BOT_LOGIN = 'pokemoncommunitygame';
+
+/** A spawn stays catchable for 90 seconds (Android `SmartCatchSpawnMergePolicy`). */
+export const SPAWN_WINDOW_MS = 90_000;
+const QUICK_BALL_WINDOW_MS = 15_000;
+const TIMER_BALL_START_MS = 75_000;
+/** An observation dated further ahead than this is ignored, as on Android. */
+const MAX_FUTURE_CLOCK_SKEW_MS = 5_000;
+
+/** Ball id of the plain `!pokecatch`: PCG spends a Poké Ball, or a Premier Ball when none is left. */
+export const BALL_ID_BASIC_CATCH = 'auto_catch_basic';
+
+export type TmcBallCatalogEntry = {
+  readonly ballId: string;
+  readonly label: string;
+  readonly command: string;
+};
+
+const entry = (ballId: string, label: string, command = `!pokecatch ${label.toLowerCase()} ball`): TmcBallCatalogEntry =>
+  ({ ballId, label, command });
+
+/** Same entries and order as Android `CatchBallCatalog.entries`. */
+const TMC_BALL_CATALOG: readonly TmcBallCatalogEntry[] = [
+  entry(BALL_ID_BASIC_CATCH, 'Poke', '!pokecatch'),
+  entry('great_ball', 'Great'),
+  entry('ultra_ball', 'Ultra'),
+  entry('friend_ball', 'Friend'),
+  entry('quick_ball', 'Quick'),
+  entry('timer_ball', 'Timer'),
+  entry('repeat_ball', 'Repeat'),
+  entry('nest_ball', 'Nest'),
+  entry('fast_ball', 'Fast'),
+  entry('feather_ball', 'Feather'),
+  entry('heavy_ball', 'Heavy'),
+  entry('heal_ball', 'Heal'),
+  entry('frozen_ball', 'Frozen'),
+  entry('night_ball', 'Night'),
+  entry('phantom_ball', 'Phantom'),
+  entry('cipher_ball', 'Cipher'),
+  entry('magnet_ball', 'Magnet'),
+  entry('net_ball', 'Net'),
+  entry('sun_ball', 'Sun'),
+  entry('fantasy_ball', 'Fantasy'),
+  entry('geo_ball', 'Geo'),
+  entry('basic_ball', 'Basic'),
+  entry('mach_ball', 'Mach'),
+  entry('luxury_ball', 'Luxury'),
+  entry('level_ball', 'Level'),
+  entry('clone_ball', 'Clone'),
+  entry('stone_ball', 'Stone'),
+  entry('sport_ball', 'Sport'),
+  entry('premier_ball', 'Premier'),
+  entry('master_ball', 'Master'),
+  entry('cherish_ball', 'Cherish'),
+  entry('great_cherish_ball', 'Great Cherish'),
+  entry('ultra_cherish_ball', 'Ultra Cherish'),
+];
+
+const CATALOG_BY_ID = new Map(TMC_BALL_CATALOG.map((ball) => [ball.ballId, ball]));
+
+/** Looks up a catalog ball; the renderer may only throw balls that exist here. */
+export function findCatalogBall(ballId: unknown): TmcBallCatalogEntry | null {
+  return typeof ballId === 'string' ? CATALOG_BY_ID.get(ballId) ?? null : null;
+}
+
+/** Balls always shown in the standard section (Android's core standard presets). */
+const STANDARD_BALL_IDS: readonly string[] = [BALL_ID_BASIC_CATCH, 'great_ball', 'ultra_ball'];
+const HIDDEN_BALL_IDS = new Set(['master_ball', 'cherish_ball', 'great_cherish_ball', 'ultra_cherish_ball']);
+
+/** Spawn data the recommender reads; statistics are null when the catalog lacks them. */
+export type TmcSpawn = {
+  readonly name: string;
+  readonly types: readonly string[];
+  readonly weightKg: number | null;
+  readonly baseSpeed: number | null;
+  readonly baseHp: number | null;
+  readonly evolvesTwice: boolean | null;
+  /** When the spawn was announced, epoch milliseconds. */
+  readonly seenAtMs: number;
+};
+
+export type TmcBuddy = {
+  readonly name: string;
+  readonly types: readonly string[];
+  readonly level: number | null;
+  readonly updatedAtMs: number;
+};
+
+type TmcBallReason =
+  | 'base_30' | 'base_55' | 'base_80' | 'buddy_shared_type' | 'speed_100_plus' | 'weight_under_10kg'
+  | 'weight_over_100kg' | 'hp_100_plus' | 'evolves_twice' | 'already_caught' | 'type_ice' | 'type_dark'
+  | 'type_ghost' | 'type_poison_psychic' | 'type_electric_steel' | 'type_water_bug' | 'type_fire_grass'
+  | 'type_fairy_dragon' | 'type_rock_ground' | 'type_normal' | 'type_fighting_flying' | 'quick_window'
+  | 'timer_window';
+
+/** Same wording as Android `ball_reason_*` strings. */
+const TMC_BALL_REASON_LABELS: Readonly<Record<TmcBallReason, string>> = {
+  base_30: '30% catch rate',
+  base_55: '55% catch rate',
+  base_80: '80% catch rate',
+  buddy_shared_type: 'Buddy type match',
+  speed_100_plus: 'Speed ≥ 100',
+  weight_under_10kg: 'Weight < 10 kg',
+  weight_over_100kg: 'Weight > 100 kg',
+  hp_100_plus: 'HP ≥ 100',
+  evolves_twice: 'Can evolve twice',
+  already_caught: 'Already caught',
+  type_ice: 'Ice type',
+  type_dark: 'Dark type',
+  type_ghost: 'Ghost type',
+  type_poison_psychic: 'Poison/Psychic type',
+  type_electric_steel: 'Electric/Steel type',
+  type_water_bug: 'Water/Bug type',
+  type_fire_grass: 'Fire/Grass type',
+  type_fairy_dragon: 'Fairy/Dragon type',
+  type_rock_ground: 'Rock/Ground type',
+  type_normal: 'Normal type',
+  type_fighting_flying: 'Fighting/Flying type',
+  quick_window: 'First 15s',
+  timer_window: 'Last 15s',
+};
+
+type TmcBallScore = { readonly score: number; readonly reasons: readonly TmcBallReason[] };
+
+const NONE: TmcBallScore = { score: 0, reasons: [] };
+const scored = (score: number, reason: TmcBallReason): TmcBallScore => ({ score, reasons: [reason] });
+
+const TYPE_BALLS: Readonly<Record<string, readonly [readonly string[], TmcBallReason]>> = {
+  frozen_ball: [['ice'], 'type_ice'],
+  night_ball: [['dark'], 'type_dark'],
+  phantom_ball: [['ghost'], 'type_ghost'],
+  cipher_ball: [['poison', 'psychic'], 'type_poison_psychic'],
+  magnet_ball: [['electric', 'steel'], 'type_electric_steel'],
+  net_ball: [['water', 'bug'], 'type_water_bug'],
+  sun_ball: [['fire', 'grass'], 'type_fire_grass'],
+  fantasy_ball: [['fairy', 'dragon'], 'type_fairy_dragon'],
+  geo_ball: [['rock', 'ground'], 'type_rock_ground'],
+  basic_ball: [['normal'], 'type_normal'],
+  mach_ball: [['fighting', 'flying'], 'type_fighting_flying'],
+};
+
+const lowerTypes = (types: readonly string[] | undefined): Set<string> =>
+  new Set((types ?? []).map((type) => type.trim().toLowerCase()).filter(Boolean));
+
+/**
+ * Scores one ball for a spawn: Android `CatchBallRecommender.scorePreset`.
+ * `alreadyCaught` null means unknown, which never recommends Repeat Ball.
+ * Exported for tests. @testseam
+ */
+export function scoreBall(ballId: string, spawn: TmcSpawn | null, buddy: TmcBuddy | null,
+  alreadyCaught: boolean | null, nowMs: number): TmcBallScore {
+  const types = lowerTypes(spawn?.types);
+  const ageMs = spawn ? Math.max(0, nowMs - spawn.seenAtMs) : null;
+  switch (ballId) {
+    case BALL_ID_BASIC_CATCH: case 'poke_ball': return scored(30, 'base_30');
+    case 'great_ball': return scored(55, 'base_55');
+    case 'ultra_ball': return scored(80, 'base_80');
+    case 'friend_ball': {
+      const buddyTypes = lowerTypes(buddy?.types);
+      return [...types].some((type) => buddyTypes.has(type)) ? scored(70, 'buddy_shared_type') : NONE;
+    }
+    case 'fast_ball': return (spawn?.baseSpeed ?? 0) >= 100 ? scored(80, 'speed_100_plus') : NONE;
+    case 'feather_ball': return spawn?.weightKg != null && spawn.weightKg < 10 ? scored(80, 'weight_under_10kg') : NONE;
+    case 'heavy_ball': return spawn?.weightKg != null && spawn.weightKg > 100 ? scored(80, 'weight_over_100kg') : NONE;
+    case 'heal_ball': return (spawn?.baseHp ?? 0) >= 100 ? scored(80, 'hp_100_plus') : NONE;
+    case 'nest_ball': return spawn?.evolvesTwice === true ? scored(90, 'evolves_twice') : NONE;
+    case 'repeat_ball': return alreadyCaught === true ? scored(75, 'already_caught') : NONE;
+    case 'quick_ball': return ageMs !== null && ageMs < QUICK_BALL_WINDOW_MS ? scored(90, 'quick_window') : NONE;
+    case 'timer_ball':
+      return ageMs !== null && ageMs >= TIMER_BALL_START_MS && ageMs < SPAWN_WINDOW_MS ? scored(90, 'timer_window') : NONE;
+    default: {
+      const typeBall = TYPE_BALLS[ballId];
+      if (!typeBall) return NONE;
+      const [required, reason] = typeBall;
+      return required.some((type) => types.has(type)) ? scored(80, reason) : NONE;
+    }
+  }
+}
+
+export type TmcSmartCatchRow = {
+  readonly ballId: string;
+  readonly label: string;
+  readonly score: number;
+  readonly reasons: readonly string[];
+  /** Displayed count, or null while no inventory was registered for this account. */
+  readonly count: number | null;
+  /** Ball the basic catch would spend now (Poké, then Premier); only for the basic catch row. */
+  readonly spends?: 'poke_ball' | 'premier_ball';
+  /** Time-sensitive suggestions get a tinted row, as on Android. */
+  readonly highlight: 'quick' | 'timer' | null;
+};
+
+/**
+ * The count shown for a ball. The basic catch shows Poké Balls, or Premier Balls
+ * once Poké Balls run out, like Android `BasicCatchPresetDisplayHelper`.
+ */
+function displayedCount(ballId: string, counts: ReadonlyMap<string, number> | null): number | null {
+  if (!counts) return null;
+  if (ballId === BALL_ID_BASIC_CATCH) {
+    const poke = counts.get('poke_ball') ?? 0;
+    return poke > 0 ? poke : counts.get('premier_ball') ?? 0;
+  }
+  return counts.get(ballId) ?? 0;
+}
+
+/** Ball the basic catch spends with these counts, or null when there is none to spend. */
+export function basicCatchSpends(counts: ReadonlyMap<string, number> | null): 'poke_ball' | 'premier_ball' | null {
+  if (!counts) return null;
+  if ((counts.get('poke_ball') ?? 0) > 0) return 'poke_ball';
+  if ((counts.get('premier_ball') ?? 0) > 0) return 'premier_ball';
+  return null;
+}
+
+function toRow(ball: TmcBallCatalogEntry, score: TmcBallScore, counts: ReadonlyMap<string, number> | null): TmcSmartCatchRow {
+  const spends = ball.ballId === BALL_ID_BASIC_CATCH ? basicCatchSpends(counts) : null;
+  return {
+    ballId: ball.ballId,
+    label: ball.label,
+    score: score.score,
+    reasons: score.reasons.map((reason) => TMC_BALL_REASON_LABELS[reason]),
+    count: displayedCount(ball.ballId, counts),
+    ...(spends ? { spends } : {}),
+    highlight: ball.ballId === 'quick_ball' ? 'quick' : ball.ballId === 'timer_ball' ? 'timer' : null,
+  };
+}
+
+/**
+ * Builds the two panel sections.
+ *
+ * - Smart: spawn-specific suggestions from the whole catalog, score > 0, without
+ *   the standard balls and the hidden ones, and without balls the registered
+ *   inventory has none of (kept while no inventory is known).
+ * - Standard: Poké (basic catch), Great and Ultra, always shown.
+ *
+ * Both sorted by score, then catalog order.
+ */
+export function buildSmartCatchRows(spawn: TmcSpawn | null, buddy: TmcBuddy | null,
+  counts: ReadonlyMap<string, number> | null, nowMs: number): { smart: TmcSmartCatchRow[]; standard: TmcSmartCatchRow[] } {
+  const scoredBalls = TMC_BALL_CATALOG.map((ball, index) => ({ ball, index, score: scoreBall(ball.ballId, spawn, buddy, null, nowMs) }))
+    .sort((left, right) => right.score.score - left.score.score || left.index - right.index);
+  const smart = spawn ? scoredBalls
+    .filter(({ ball, score }) => score.score > 0 && !STANDARD_BALL_IDS.includes(ball.ballId) && !HIDDEN_BALL_IDS.has(ball.ballId))
+    .filter(({ ball }) => !counts || (displayedCount(ball.ballId, counts) ?? 0) > 0)
+    .map(({ ball, score }) => toRow(ball, score, counts)) : [];
+  const standard = scoredBalls.filter(({ ball }) => STANDARD_BALL_IDS.includes(ball.ballId))
+    .map(({ ball, score }) => toRow(ball, score, counts));
+  return { smart, standard };
+}
+
+/** Same key as Android `PcgPokemonNameNormalizer`: accent-, case- and punctuation-insensitive. */
+export function normalizePokemonName(value: string): string {
+  return value.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase()
+    .replace(/[^a-z0-9♀♂]+/g, ' ').trim().replace(/\s+/g, ' ');
+}
+
+/** Same id as the Android inventory probe's `ballIdFromName` (after its Poke Ball fix-up). */
+export function ballIdFromName(name: string): string {
+  const cleaned = name.replace(/\s+/g, ' ').trim();
+  const normalized = /^poke ball$/i.test(cleaned) ? 'Poké Ball' : cleaned;
+  return normalized.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+/** Pokémon name from "A wild <name> appears", or null (Android `SpawnMessageParser`). */
+export function parseSpawnMessage(text: string): string | null {
+  // IRC CTCP ACTION framing (\u0001ACTION ... \u0001), as Android strips it.
+  const cleaned = text.split('\u0001ACTION').join(' ').split('\u0001').join(' ').replace(/\s+/g, ' ').trim();
+  const name = /\bA wild\s+(.+?)\s+appears\b/i.exec(cleaned)?.[1]?.trim();
+  return name || null;
+}
+
+/** "@user Buddy: Name (Lvl N) Avg IV: x" (Android `BuddyMessageParser`). */
+export function parseBuddyMessage(text: string): { readonly login: string; readonly name: string; readonly level: number | null } | null {
+  const match = /^@([A-Za-z0-9_]+)\s+Buddy:\s+(.+?)\s*$/i.exec(text.trim());
+  const login = match?.[1]?.toLowerCase();
+  let tail = match?.[2]?.trim();
+  if (!login || !tail) return null;
+  const levelPattern = /\s*\(Lvl\s+(\d+)\)/i;
+  const levelText = levelPattern.exec(tail)?.[1];
+  tail = tail.replace(new RegExp(levelPattern.source, 'gi'), '').trim();
+  tail = tail.replace(/(?:👀\s*)?Avg IV:\s*(\d+)/giu, '').trim();
+  tail = tail.replace(/\s+/g, ' ').replace(/^[-•·\s]+|[-•·\s]+$/g, '');
+  if (!tail) return null;
+  return { login, name: tail, level: levelText ? Number(levelText) : null };
+}
+
+/**
+ * Whether an incoming spawn observation replaces the current one (Android
+ * `SmartCatchSpawnMergePolicy.decide`): future or expired observations are
+ * ignored; the same Pokémon keeps its earliest time; an older different one is ignored.
+ */
+export function shouldReplaceSpawn(current: { readonly key: string; readonly seenAtMs: number } | null,
+  incoming: { readonly key: string; readonly seenAtMs: number }, nowMs: number): number | null {
+  if (!incoming.key) return null;
+  if (incoming.seenAtMs > nowMs + MAX_FUTURE_CLOCK_SKEW_MS) return null;
+  const seenAtMs = incoming.seenAtMs > 0 ? Math.min(incoming.seenAtMs, nowMs) : nowMs;
+  if (nowMs - seenAtMs > SPAWN_WINDOW_MS) return null;
+  const existing = current && current.seenAtMs > 0 && current.seenAtMs <= nowMs + MAX_FUTURE_CLOCK_SKEW_MS
+    && nowMs - Math.min(current.seenAtMs, nowMs) <= SPAWN_WINDOW_MS ? { ...current, seenAtMs: Math.min(current.seenAtMs, nowMs) } : null;
+  if (!existing || !existing.key) return seenAtMs;
+  if (existing.key === incoming.key) return seenAtMs < existing.seenAtMs ? seenAtMs : null;
+  if (existing.seenAtMs > seenAtMs) return null;
+  return seenAtMs;
+}
