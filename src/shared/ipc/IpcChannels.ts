@@ -16,6 +16,8 @@ export const TMC_IPC_CHANNELS = {
   SMART_CATCH_GET: 'tmc:smart-catch:get',
   SMART_CATCH_REGISTER_INVENTORY: 'tmc:smart-catch:register-inventory',
   SMART_CATCH_THROW: 'tmc:smart-catch:throw',
+  SMART_CATCH_BUY: 'tmc:smart-catch:buy',
+  SMART_CATCH_REQUEST_BUDDY: 'tmc:smart-catch:request-buddy',
   SMART_CATCH_CHANGED: 'tmc:smart-catch:changed',
   EMOTE_CATALOG: 'tmc:emotes:catalog',
   CHAT_USER_COLORS: 'tmc:chat:user-colors',

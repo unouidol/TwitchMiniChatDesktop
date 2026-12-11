@@ -78,6 +78,29 @@ export function findCatalogBall(ballId: unknown): TmcBallCatalogEntry | null {
   return typeof ballId === 'string' ? CATALOG_BY_ID.get(ballId) ?? null : null;
 }
 
+/**
+ * Balls the panel can buy, with PCG's shop name and the ball the purchase adds
+ * (Android `CatchPresetBallHelper.resolveShopBallNameForPreset`).
+ */
+const SHOP_BALLS: ReadonlyMap<string, { readonly shopName: string; readonly boughtBallId: string }> = new Map([
+  [BALL_ID_BASIC_CATCH, { shopName: 'poke ball', boughtBallId: 'poke_ball' }],
+  ['great_ball', { shopName: 'great ball', boughtBallId: 'great_ball' }],
+  ['ultra_ball', { shopName: 'ultra ball', boughtBallId: 'ultra_ball' }],
+]);
+
+/** Largest purchase the panel sends in one command. */
+export const MAX_PURCHASE_QUANTITY = 999;
+
+/** The `!pokeshop` command and the ball it adds, or null when this ball cannot be bought here or the quantity is invalid. */
+export function purchaseFor(ballId: string, quantity: number): { readonly command: string; readonly boughtBallId: string } | null {
+  const shop = SHOP_BALLS.get(ballId);
+  if (!shop || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PURCHASE_QUANTITY) return null;
+  return { command: `!pokeshop ${shop.shopName} ${quantity}`, boughtBallId: shop.boughtBallId };
+}
+
+/** PCG's command that makes the bot answer with the user's buddy (Android `requestBuddyInfo`). */
+export const BUDDY_COMMAND = '!pokebuddy';
+
 /** Balls always shown in the standard section (Android's core standard presets). */
 const STANDARD_BALL_IDS: readonly string[] = [BALL_ID_BASIC_CATCH, 'great_ball', 'ultra_ball'];
 const HIDDEN_BALL_IDS = new Set(['master_ball', 'cherish_ball', 'great_cherish_ball', 'ultra_cherish_ball']);
@@ -201,6 +224,8 @@ export type TmcSmartCatchRow = {
   readonly count: number | null;
   /** Ball the basic catch would spend now (Poké, then Premier); only for the basic catch row. */
   readonly spends?: 'poke_ball' | 'premier_ball';
+  /** Poké, Great and Ultra can be bought from their row, as on Android. */
+  readonly canBuy: boolean;
   /** Time-sensitive suggestions get a tinted row, as on Android. */
   readonly highlight: 'quick' | 'timer' | null;
 };
@@ -235,6 +260,7 @@ function toRow(ball: TmcBallCatalogEntry, score: TmcBallScore, counts: ReadonlyM
     reasons: score.reasons.map((reason) => TMC_BALL_REASON_LABELS[reason]),
     count: displayedCount(ball.ballId, counts),
     ...(spends ? { spends } : {}),
+    canBuy: SHOP_BALLS.has(ball.ballId),
     highlight: ball.ballId === 'quick_ball' ? 'quick' : ball.ballId === 'timer_ball' ? 'timer' : null,
   };
 }

@@ -1,4 +1,4 @@
-import type { TmcSmartCatchRow } from '../../shared/smartCatch/TmcSmartCatch';
+import { MAX_PURCHASE_QUANTITY, type TmcSmartCatchRow } from '../../shared/smartCatch/TmcSmartCatch';
 import type { TmcRegisterInventoryResult, TmcSmartCatchState } from '../../shared/smartCatch/TmcSmartCatchModels';
 import type { TmcRendererPreloadApi } from '../TmcRendererPreloadApi';
 
@@ -31,10 +31,11 @@ export function describeCount(row: TmcSmartCatchRow): string {
 /**
  * Smart Catch panel next to the chat buttons.
  *
- * It recommends and the user decides: one click on a ball sends that one
- * catch command in the current channel with the active account, as typing it
- * would. Nothing is sent from a spawn, a timer or a refresh, and a click is
- * ignored while the previous one is still being sent.
+ * It recommends and the user decides: one click sends one command in the
+ * current channel with the active account, as typing it would: a ball throws
+ * `!pokecatch …`, `Buy` sends `!pokeshop <ball> <quantity>`, `Pokébuddy` sends
+ * `!pokebuddy`. Nothing is sent from a spawn, a timer or a refresh, and a click
+ * is ignored while the previous command is still being sent.
  */
 export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () => string | null,
   getProfileId: () => string | null): { dispose: () => void } {
@@ -48,9 +49,17 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
   let sending = false;
   let note = '';
   let requestSequence = 0;
+  /** Quantities typed per ball survive the panel's once-a-second refresh. */
+  const quantities = new Map<string, string>();
 
   const header = element('div', 'tmc-smart-catch-spawn');
-  const buddy = element('div', 'tmc-smart-catch-note');
+  const buddyLine = element('div', 'tmc-smart-catch-buddy');
+  const buddy = element('span', 'tmc-smart-catch-note');
+  const buddyButton = element('button', 'tmc-button tmc-button-secondary tmc-smart-catch-small');
+  buddyButton.type = 'button';
+  buddyButton.textContent = 'Pokébuddy';
+  buddyButton.title = 'Sends !pokebuddy: PCG answers with your buddy, used for Friend Ball';
+  buddyLine.append(buddy, buddyButton);
   const smartGroup = element('div', 'tmc-smart-catch-rows');
   const standardGroup = element('div', 'tmc-smart-catch-rows');
   const inventory = element('div', 'tmc-smart-catch-note');
@@ -60,7 +69,7 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
   register.type = 'button';
   register.textContent = 'Register inventory';
   register.title = "Reads the Poké Balls shown on PCG's Inventory tab";
-  openPanel.replaceChildren(header, buddy, heading('Suggested'), smartGroup, heading('Standard'), standardGroup, inventory, register, status);
+  openPanel.replaceChildren(header, buddyLine, heading('Suggested'), smartGroup, heading('Standard'), standardGroup, inventory, register, status);
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -82,6 +91,7 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
       return;
     }
     container.replaceChildren(...rows.map((row) => {
+      const line = element('div', 'tmc-smart-catch-line');
       const button = element('button', 'tmc-smart-catch-row');
       button.type = 'button';
       button.dataset.ballId = row.ballId;
@@ -95,18 +105,41 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
       reason.textContent = row.reasons.join(' • ');
       button.append(name, count, reason);
       button.addEventListener('click', () => void throwBall(row.ballId, row.label));
-      return button;
+      line.append(button);
+      if (row.canBuy) line.append(buyControls(row));
+      return line;
     }));
+  }
+
+  function buyControls(row: TmcSmartCatchRow): HTMLElement {
+    const controls = element('div', 'tmc-smart-catch-buy');
+    const quantity = element('input', 'tmc-smart-catch-quantity');
+    quantity.type = 'number';
+    quantity.min = '1';
+    quantity.max = String(MAX_PURCHASE_QUANTITY);
+    quantity.value = quantities.get(row.ballId) ?? '1';
+    quantity.setAttribute('aria-label', `Quantity of ${row.label} Balls to buy`);
+    quantity.addEventListener('input', () => quantities.set(row.ballId, quantity.value));
+    const buy = element('button', 'tmc-button tmc-button-secondary tmc-smart-catch-small');
+    buy.type = 'button';
+    buy.textContent = 'Buy';
+    buy.disabled = sending;
+    buy.title = `Sends !pokeshop with this quantity`;
+    buy.addEventListener('click', () => void buyBall(row.ballId, row.label, quantity.value));
+    controls.append(quantity, buy);
+    return controls;
   }
 
   function render(state: TmcSmartCatchState): void {
     header.textContent = describeSpawn(state);
     buddy.textContent = state.buddy ? `Buddy: ${state.buddy.name}${state.buddy.types.length ? ` (${state.buddy.types.join('/')})` : ''}`
-      : 'Buddy unknown: type !buddy in chat to use Friend Ball suggestions.';
+      : 'Buddy unknown: Friend Ball is suggested once PCG tells TMC your buddy.';
+    buddyButton.disabled = sending;
     renderRows(smartGroup, state.smart, state.spawn ? 'No special ball fits this spawn.' : 'Suggestions appear when PCG announces a spawn in chat.');
-    renderRows(standardGroup, state.standard, '');
+    // Typing a quantity must not lose focus to the once-a-second refresh.
+    if (!standardGroup.contains(document.activeElement)) renderRows(standardGroup, state.standard, '');
     inventory.textContent = state.inventoryRegisteredAtMs === null ? 'Inventory not registered: counts unknown.'
-      : `Inventory registered ${new Date(state.inventoryRegisteredAtMs).toLocaleString()}; counts drop as you throw.`;
+      : `Inventory registered ${new Date(state.inventoryRegisteredAtMs).toLocaleString()}; counts follow what you throw and buy here.`;
     status.textContent = note;
   }
 
@@ -125,19 +158,26 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
     }
   }
 
-  async function throwBall(ballId: string, label: string): Promise<void> {
+  function throwBall(ballId: string, label: string): Promise<void> {
+    return sendOnce(label, `${label} sent`, (profileId, channel) => tmc.smartCatch.throwBall({ profileId, channel, ballId }));
+  }
+
+  /** Sends one command the user clicked, with the shared busy guard and a status line. */
+  async function sendOnce(label: string, done: string, send: (profileId: string, channel: string) => Promise<void>): Promise<void> {
     const profileId = getProfileId();
     const channel = getChannel();
-    if (sending || !profileId || !channel) {
-      if (!channel) { note = 'Open a channel first.'; void refresh(); }
+    if (sending || !profileId) return;
+    if (!channel) {
+      note = 'Open a channel first.';
+      void refresh();
       return;
     }
     sending = true;
     note = `Sending ${label}…`;
     void refresh();
     try {
-      await tmc.smartCatch.throwBall({ profileId, channel, ballId });
-      note = `${label} sent in #${channel}.`;
+      await send(profileId, channel);
+      note = `${done} in #${channel}.`;
     } catch {
       note = `${label} was not sent. Check that live chat is connected.`;
     } finally {
@@ -145,6 +185,20 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
       void refresh();
     }
   }
+
+  function buyBall(ballId: string, label: string, rawQuantity: string): Promise<void> {
+    const quantity = Number(rawQuantity);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PURCHASE_QUANTITY) {
+      note = `Enter a quantity from 1 to ${MAX_PURCHASE_QUANTITY}.`;
+      void refresh();
+      return Promise.resolve();
+    }
+    return sendOnce(`${quantity} × ${label} Ball`, `Purchase of ${quantity} × ${label} Ball sent`,
+      (profileId, channel) => tmc.smartCatch.buyBall({ profileId, channel, ballId, quantity }));
+  }
+
+  buddyButton.addEventListener('click', () => void sendOnce('!pokebuddy', '!pokebuddy sent',
+    (profileId, channel) => tmc.smartCatch.requestBuddy({ profileId, channel })));
 
   register.addEventListener('click', async () => {
     const profileId = getProfileId();
@@ -154,7 +208,7 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
     void refresh();
     try {
       const result = await tmc.smartCatch.registerInventory(profileId);
-      note = result.status === 'ok' ? `Inventory registered: ${result.ballTypes} kinds of ball.` : REGISTER_MESSAGES[result.status];
+      note = REGISTER_MESSAGES[result.status];
     } catch {
       note = REGISTER_MESSAGES.invalid;
     } finally {

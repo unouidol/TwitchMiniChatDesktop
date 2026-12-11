@@ -95,7 +95,7 @@ export class TmcSmartCatchService {
     if (result.status !== 'ok') return { status: result.status };
     await this.store.saveInventory(profileId, result.balls, this.now());
     this.onChanged();
-    return { status: 'ok', ballTypes: result.balls.length };
+    return { status: 'ok' };
   }
 
   /**
@@ -104,6 +104,12 @@ export class TmcSmartCatchService {
    */
   commandFor(ballId: string): string | null {
     return findCatalogBall(ballId)?.command ?? null;
+  }
+
+  /** Adds a purchase after its `!pokeshop` command was sent. */
+  async noteBought(profileId: string, ballId: string, quantity: number): Promise<void> {
+    await this.store.noteBought(profileId, ballId, quantity);
+    this.onChanged();
   }
 
   /** Counts one thrown ball after its command was sent (the basic catch spends Poké, then Premier). */

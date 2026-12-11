@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron';
 import { TMC_IPC_CHANNELS } from '../../shared/ipc/IpcChannels';
-import type { TmcRegisterInventoryResult, TmcSmartCatchState, TmcThrowBallRequest } from '../../shared/smartCatch/TmcSmartCatchModels';
+import type { TmcBuyBallRequest, TmcChatCommandRequest, TmcRegisterInventoryResult, TmcSmartCatchState, TmcThrowBallRequest } from '../../shared/smartCatch/TmcSmartCatchModels';
+import { BUDDY_COMMAND, purchaseFor } from '../../shared/smartCatch/TmcSmartCatch';
 import type { TmcAccountSessionRegistry } from '../accounts/TmcAccountSessionRegistry';
 import type { TmcSmartCatchService } from '../smartCatch/TmcSmartCatchService';
 import type { TmcChatIpcController } from './registerChatIpcHandlers';
@@ -43,6 +44,37 @@ export function registerSmartCatchIpcHandlers(service: TmcSmartCatchService, acc
     await chatController.sendUserMessage({ profileId: request.profileId, channel: request.channel, text: command });
     await service.noteThrown(request.profileId, request.ballId);
   });
+
+  ipcMain.handle(TMC_IPC_CHANNELS.SMART_CATCH_BUY, async (event, value: unknown): Promise<void> => {
+    assertLocalRenderer(event);
+    const request = readBuyRequest(value);
+    const purchase = purchaseFor(request.ballId, request.quantity);
+    if (!purchase) throw new Error('This ball cannot be bought here.');
+    assertActive(request.profileId);
+    await chatController.sendUserMessage({ profileId: request.profileId, channel: request.channel, text: purchase.command });
+    await service.noteBought(request.profileId, purchase.boughtBallId, request.quantity);
+  });
+
+  ipcMain.handle(TMC_IPC_CHANNELS.SMART_CATCH_REQUEST_BUDDY, async (event, value: unknown): Promise<void> => {
+    assertLocalRenderer(event);
+    const request = readCommandRequest(value);
+    assertActive(request.profileId);
+    await chatController.sendUserMessage({ profileId: request.profileId, channel: request.channel, text: BUDDY_COMMAND });
+  });
+}
+
+function readCommandRequest(value: unknown): TmcChatCommandRequest {
+  if (!value || typeof value !== 'object') throw new Error('Invalid Smart Catch request.');
+  const { profileId, channel } = value as Record<string, unknown>;
+  if (!isProfileId(profileId) || typeof channel !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(channel)) throw new Error('Invalid Smart Catch request.');
+  return { profileId, channel };
+}
+
+function readBuyRequest(value: unknown): TmcBuyBallRequest {
+  const base = readCommandRequest(value);
+  const { ballId, quantity } = value as Record<string, unknown>;
+  if (typeof ballId !== 'string' || ballId.length > 64 || typeof quantity !== 'number') throw new Error('Invalid Smart Catch request.');
+  return { ...base, ballId, quantity };
 }
 
 function readThrowRequest(value: unknown): TmcThrowBallRequest {

@@ -5,7 +5,7 @@ import type {
   TmcSetActiveAccountRequest,
 } from '../shared/accounts/TmcAccountModels';
 import type { TmcAppInfo } from '../shared/app/TmcAppInfo';
-import type { TmcRegisterInventoryResult, TmcSmartCatchState, TmcThrowBallRequest } from '../shared/smartCatch/TmcSmartCatchModels';
+import type { TmcBuyBallRequest, TmcChatCommandRequest, TmcRegisterInventoryResult, TmcSmartCatchState, TmcThrowBallRequest } from '../shared/smartCatch/TmcSmartCatchModels';
 import type { TmcWelcomeApi } from '../shared/app/TmcWelcome';
 import type { TmcEmoteCatalog, TmcEmoteCatalogRequest } from '../shared/chat/TmcEmoteCatalog';
 import type { TmcUserColorsRequest, TmcUserColorsResult } from '../shared/chat/TmcUserColors';
@@ -57,6 +57,8 @@ export type TmcRendererPreloadApi = {
     readonly getState: (profileId: string) => Promise<TmcSmartCatchState>;
     readonly registerInventory: (profileId: string) => Promise<TmcRegisterInventoryResult>;
     readonly throwBall: (request: TmcThrowBallRequest) => Promise<void>;
+    readonly buyBall: (request: TmcBuyBallRequest) => Promise<void>;
+    readonly requestBuddy: (request: TmcChatCommandRequest) => Promise<void>;
     readonly onChanged: (callback: () => void) => () => void;
   };
   readonly emotes: { readonly getCatalog: (request: TmcEmoteCatalogRequest) => Promise<TmcEmoteCatalog> };

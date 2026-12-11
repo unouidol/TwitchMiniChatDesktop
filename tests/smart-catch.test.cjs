@@ -135,15 +135,17 @@ test('the store counts throws against the registered inventory and resets them o
   await store.noteThrown('A', 'net_ball');
   assert.equal(displayCounts(await store.getProfile('A')).get('net_ball'), 0, 'never below zero');
   assert.deepEqual((await store.getProfile('A')).thrown, { net_ball: 1 });
+  await store.noteBought('A', 'net_ball', 2);
+  assert.equal(displayCounts(await store.getProfile('A')).get('net_ball'), 2, 'registered 1 - thrown 1 + bought 2');
   await store.saveInventory('A', [{ ballId: 'net_ball', name: 'Net Ball', count: 4 }], NOW + 1);
-  assert.equal(displayCounts(await store.getProfile('A')).get('net_ball'), 4);
+  assert.equal(displayCounts(await store.getProfile('A')).get('net_ball'), 4, 'a registration resets thrown and bought');
   await store.saveInventory('__proto__', [{ ballId: 'net_ball', name: 'Net Ball', count: 2 }], NOW);
   assert.equal(displayCounts(await new TmcSmartCatchStore(dir).getProfile('__proto__')).get('net_ball'), 2, 'any id is stored as data');
   await store.retainProfiles(['A']);
   assert.equal((await new TmcSmartCatchStore(dir).getProfile('__proto__')).inventory, null);
   await fs.writeFile(path.join(dir, 'tmc-smart-catch.json'), JSON.stringify({ profiles: [{ profileId: 'A', profile: { inventory: { balls: [{ ballId: 'BAD id', name: 'x', count: 1 }], registeredAtMs: NOW }, thrown: { net_ball: -1 } } }] }));
   const repaired = await new TmcSmartCatchStore(dir).getProfile('A');
-  assert.deepEqual([repaired.inventory.balls, repaired.thrown], [[], {}], 'malformed entries are dropped');
+  assert.deepEqual([repaired.inventory.balls, repaired.thrown, repaired.bought], [[], {}, {}], 'malformed entries are dropped');
 });
 
 test('the service reads only PCG bot messages and keeps a spawn for 90 seconds', async (context) => {
@@ -173,14 +175,27 @@ test('the service reads only PCG bot messages and keeps a spawn for 90 seconds',
   now += 90_000;
   assert.equal((await service.getState('A')).spawn, null);
   assert.equal(reads, 0, 'the inventory is never read on its own');
-  assert.deepEqual(await service.registerInventory('A'), { status: 'ok', ballTypes: 2 });
+  assert.deepEqual(await service.registerInventory('A'), { status: 'ok' });
   assert.equal(service.commandFor('net_ball'), '!pokecatch net ball');
   assert.equal(service.commandFor('auto_catch_basic'), '!pokecatch');
   assert.equal(service.commandFor('../etc'), null);
   await service.noteThrown('A', 'auto_catch_basic');
   const basic = (await service.getState('A')).standard.find((row) => row.ballId === 'auto_catch_basic');
   assert.deepEqual([basic.count, basic.spends], [1, 'premier_ball'], 'the basic catch spent a Premier Ball');
-  assert.ok(changes >= 4);
+  await service.noteBought('A', 'poke_ball', 5);
+  const afterBuy = (await service.getState('A')).standard.find((row) => row.ballId === 'auto_catch_basic');
+  assert.deepEqual([afterBuy.count, afterBuy.spends, afterBuy.canBuy], [5, 'poke_ball', true], 'bought Poké Balls are spent first again');
+  assert.ok(changes >= 5);
+});
+
+test('purchases follow Android: Poké, Great and Ultra only, bounded quantity', () => {
+  assert.deepEqual(sc.purchaseFor('auto_catch_basic', 3), { command: '!pokeshop poke ball 3', boughtBallId: 'poke_ball' });
+  assert.deepEqual(sc.purchaseFor('ultra_ball', 999), { command: '!pokeshop ultra ball 999', boughtBallId: 'ultra_ball' });
+  assert.equal(sc.purchaseFor('great_ball', 0), null);
+  assert.equal(sc.purchaseFor('great_ball', 1000), null);
+  assert.equal(sc.purchaseFor('great_ball', 1.5), null);
+  assert.equal(sc.purchaseFor('net_ball', 1), null);
+  assert.equal(sc.BUDDY_COMMAND, '!pokebuddy');
 });
 
 test('the inventory read requires two identical answers and reports a missing PCG page', async () => {

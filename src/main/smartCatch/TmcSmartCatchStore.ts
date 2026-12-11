@@ -7,23 +7,23 @@ import type { TmcInventoryBall } from './readPcgInventory';
  * Per-account Smart Catch data, kept on this computer (`tmc-smart-catch.json`).
  *
  * Like Android `InventoryBallStore`, the inventory is the last registered read
- * plus an optimistic count of balls thrown since: the counts shown are
- * `registered - thrown`, never below zero, and registering again resets the
- * thrown counts. A throw is counted when TMC sends the catch command, before
- * PCG confirms it. Android also adds balls bought from its shop menu; the
- * desktop has no shop menu yet, so nothing is added.
+ * plus optimistic counts of balls thrown and bought since: the counts shown are
+ * `registered - thrown + bought`, never below zero, and registering again
+ * resets both. Throws and purchases are counted when TMC sends the command,
+ * before PCG confirms it.
  */
 export type TmcSmartCatchProfile = {
   readonly inventory: { readonly balls: readonly TmcInventoryBall[]; readonly registeredAtMs: number } | null;
   readonly thrown: Readonly<Record<string, number>>;
+  readonly bought: Readonly<Record<string, number>>;
   readonly buddy: TmcBuddy | null;
 };
 
 /** Profiles are stored as a list, not an object keyed by id, so no id can collide with an object property. */
 type Persisted = { readonly version: 1; readonly profiles: ReadonlyMap<string, TmcSmartCatchProfile> };
 
-const EMPTY_PROFILE: TmcSmartCatchProfile = { inventory: null, thrown: {}, buddy: null };
-const BALL_ID = /^[a-z0-9_]{1,64}$/;
+const EMPTY_PROFILE: TmcSmartCatchProfile = { inventory: null, thrown: {}, bought: {}, buddy: null };
+const BALL_ID = /^[a-z0-9][a-z0-9_]{0,63}$/;
 
 const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 1_000_000;
 const isTime = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
@@ -42,23 +42,33 @@ function readProfile(value: unknown): TmcSmartCatchProfile {
       && isCount((ball as TmcInventoryBall).count));
     inventory = { balls, registeredAtMs: rawInventory.registeredAtMs };
   }
-  const thrown: Record<string, number> = {};
-  if (raw.thrown && typeof raw.thrown === 'object') {
-    for (const [ballId, count] of Object.entries(raw.thrown as Record<string, unknown>)) {
-      if (BALL_ID.test(ballId) && isCount(count)) thrown[ballId] = count;
-    }
-  }
+  const thrown = readCounts(raw.thrown);
+  const bought = readCounts(raw.bought);
   const rawBuddy = raw.buddy as Partial<TmcBuddy> | null | undefined;
   const buddy = rawBuddy && typeof rawBuddy.name === 'string' && isStringList(rawBuddy.types) && isTime(rawBuddy.updatedAtMs)
     && (rawBuddy.level === null || isCount(rawBuddy.level))
     ? { name: rawBuddy.name, types: rawBuddy.types, level: rawBuddy.level ?? null, updatedAtMs: rawBuddy.updatedAtMs } : null;
-  return { inventory, thrown, buddy };
+  return { inventory, thrown, bought, buddy };
+}
+
+/** Ball id → count map from the file; anything malformed is dropped. */
+function readCounts(value: unknown): Record<string, number> {
+  const counts = new Map<string, number>();
+  if (value && typeof value === 'object') {
+    for (const [ballId, count] of Object.entries(value as Record<string, unknown>)) {
+      if (BALL_ID.test(ballId) && isCount(count)) counts.set(ballId, count);
+    }
+  }
+  return Object.fromEntries(counts);
 }
 
 /** Counts shown in the panel, or null while no inventory was registered. */
 export function displayCounts(profile: TmcSmartCatchProfile): Map<string, number> | null {
   if (!profile.inventory) return null;
-  return new Map(profile.inventory.balls.map((ball) => [ball.ballId, Math.max(0, ball.count - (profile.thrown[ball.ballId] ?? 0))]));
+  const counts = new Map(profile.inventory.balls.map((ball) => [ball.ballId, ball.count]));
+  for (const [ballId, count] of Object.entries(profile.bought)) counts.set(ballId, (counts.get(ballId) ?? 0) + count);
+  for (const [ballId, count] of counts) counts.set(ballId, Math.max(0, count - (profile.thrown[ballId] ?? 0)));
+  return counts;
 }
 
 export class TmcSmartCatchStore {
@@ -76,7 +86,7 @@ export class TmcSmartCatchStore {
 
   /** Stores a new inventory read; it replaces the previous one and clears thrown counts. */
   saveInventory(profileId: string, balls: readonly TmcInventoryBall[], registeredAtMs: number): Promise<TmcSmartCatchProfile> {
-    return this.update(profileId, (current) => ({ ...current, inventory: { balls, registeredAtMs }, thrown: {} }));
+    return this.update(profileId, (current) => ({ ...current, inventory: { balls, registeredAtMs }, thrown: {}, bought: {} }));
   }
 
   /** Counts one thrown ball, only while the shown count is above zero (Android `noteBallUsed`). */
@@ -85,6 +95,13 @@ export class TmcSmartCatchStore {
       if ((displayCounts(current)?.get(ballId) ?? 0) <= 0) return current;
       return { ...current, thrown: { ...current.thrown, [ballId]: (current.thrown[ballId] ?? 0) + 1 } };
     });
+  }
+
+  /** Adds a purchase sent from the panel (Android `noteBallBought`). */
+  noteBought(profileId: string, ballId: string, quantity: number): Promise<TmcSmartCatchProfile> {
+    return this.update(profileId, (current) => ({
+      ...current, bought: { ...current.bought, [ballId]: Math.min(1_000_000, (current.bought[ballId] ?? 0) + quantity) },
+    }));
   }
 
   saveBuddy(profileId: string, buddy: TmcBuddy): Promise<TmcSmartCatchProfile> {

@@ -22,8 +22,20 @@ export type TmcSmartCatchState = {
 };
 
 export type TmcRegisterInventoryResult =
-  | { readonly status: 'ok'; readonly ballTypes: number }
+  | { readonly status: 'ok' }
   | { readonly status: 'no_pcg' | 'no_ball_section' | 'empty' | 'unstable' | 'invalid' };
+
+export type TmcBuyBallRequest = {
+  readonly profileId: string;
+  readonly channel: string;
+  readonly ballId: string;
+  readonly quantity: number;
+};
+
+export type TmcChatCommandRequest = {
+  readonly profileId: string;
+  readonly channel: string;
+};
 
 export type TmcThrowBallRequest = {
   readonly profileId: string;

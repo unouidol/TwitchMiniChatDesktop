@@ -618,8 +618,12 @@ at `f113c9b`): it suggests Poké Balls for the active PCG spawn and shows the
 account's ball counts. It observes and recommends; the user decides. One click
 on a ball sends exactly that one `!pokecatch …` command, through the
 composer's own checks (`TmcChatIpcController.sendUserMessage`: active account,
-channel, connected live chat), never retried or queued. Nothing is sent from a
-spawn, a timer, a refresh or an inventory read.
+channel, connected live chat), never retried or queued. The same holds for the
+two other commands of the panel, as on Android: `Buy` on Poké, Great and Ultra
+sends `!pokeshop <ball> <quantity>` (1–999) and adds the quantity to the
+shown count, and `Pokébuddy` sends `!pokebuddy`. Nothing is sent from a spawn,
+a timer, a refresh or an inventory read. The panel opens from the Poké Ball
+button next to the emote button, above the composer like the emote picker.
 
 - **Spawn.** `TmcSmartCatchService` reads `A wild <name> appears` from
   `pokemoncommunitygame` in live chat (any channel: PCG announces the same spawn
@@ -644,7 +648,7 @@ spawn, a timer, a refresh or an inventory read.
   first item grid, because there is no separate tab scout to confirm the tab.
   It reads twice, 1.5 s apart, and accepts only identical answers. The answer is
   validated (names ending in "ball", bounded integer counts, at most 64 kinds).
-  Counts shown are registered minus thrown since, per account, in
+  Counts shown are registered minus thrown plus bought since, per account, in
   `tmc-smart-catch.json`; registering again resets them. Data of accounts no
   longer on the computer is dropped at the next start.
 
