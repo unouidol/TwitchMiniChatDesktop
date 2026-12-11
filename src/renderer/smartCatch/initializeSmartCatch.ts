@@ -38,7 +38,8 @@ export function describeCount(row: Pick<TmcSmartCatchRow, 'count'>): string {
  * `!pokebuddy`. Nothing is sent from a spawn, a timer or a refresh, and a click
  * is ignored while the previous command is still being sent.
  *
- * The panel closes with its × button, Escape, a click outside it, and after a
+ * The panel overlays the bottom of the chat feed instead of shrinking it.
+ * It closes with its × button, Escape, a click outside it, and after a
  * throw was sent (not after a purchase or Pokébuddy, which are usually followed
  * by another action in the panel).
  */
@@ -75,6 +76,7 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
     return node;
   };
 
+  const register = smallButton('Register inventory', "Reads the Poké Balls shown on PCG's Inventory tab");
   const top = element('div', 'tmc-smart-catch-top');
   const header = element('div', 'tmc-smart-catch-spawn');
   const editButton = smallButton('Edit presets', 'Edit, enable and reorder your catch presets');
@@ -82,7 +84,7 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
   closeButton.type = 'button';
   closeButton.textContent = '×';
   closeButton.setAttribute('aria-label', 'Close Smart Catch');
-  top.append(header, editButton, closeButton);
+  top.append(header, register, editButton, closeButton);
   const buddyLine = element('div', 'tmc-smart-catch-buddy');
   const buddy = element('span', 'tmc-smart-catch-note');
   const buddyButton = smallButton('Pokébuddy', 'Sends !pokebuddy: PCG answers with your buddy, used for Friend Ball');
@@ -93,8 +95,7 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
   const inventory = element('div', 'tmc-smart-catch-note');
   const status = element('div', 'tmc-smart-catch-status');
   status.setAttribute('role', 'status');
-  const register = smallButton('Register inventory', "Reads the Poké Balls shown on PCG's Inventory tab");
-  openPanel.replaceChildren(top, buddyLine, smartHeading, smartGroup, heading('User presets'), presetGroup, inventory, register, status);
+  openPanel.replaceChildren(top, buddyLine, smartHeading, smartGroup, heading('User presets'), presetGroup, inventory, status);
 
   const editor = initializePresetEditor(tmc, getProfileId, getChannel);
 

@@ -623,7 +623,8 @@ two other commands of the panel, as on Android: `Buy` on Poké, Great and Ultra
 sends `!pokeshop <ball> <quantity>` (1–999) and adds the quantity to the
 shown count, and `Pokébuddy` sends `!pokebuddy`. Nothing is sent from a spawn,
 a timer, a refresh or an inventory read. The panel opens from the Poké Ball
-button next to the emote button, above the composer like the emote picker.
+button next to the emote button, as an overlay on the bottom of the chat feed,
+so opening it does not shrink the chat.
 
 - **Spawn.** `TmcSmartCatchService` reads `A wild <name> appears` from
   `pokemoncommunitygame` in live chat (any channel: PCG announces the same spawn
