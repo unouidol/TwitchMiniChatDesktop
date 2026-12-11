@@ -360,6 +360,8 @@ export function parseBuddyMessage(text: string): { readonly login: string; reado
   const levelText = levelPattern.exec(tail)?.[1];
   tail = tail.replace(new RegExp(levelPattern.source, 'gi'), '').trim();
   tail = tail.replace(/(?:👀\s*)?Avg IV:\s*(\d+)/giu, '').trim();
+  // Emoji are decoration around the name, never part of it.
+  tail = tail.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, ' ');
   tail = tail.replace(/\s+/g, ' ').replace(/^[-•·\s]+|[-•·\s]+$/g, '');
   if (!tail) return null;
   return { login, name: tail, level: levelText ? Number(levelText) : null };

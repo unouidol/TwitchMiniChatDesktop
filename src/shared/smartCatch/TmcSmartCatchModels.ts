@@ -13,8 +13,6 @@ export type TmcSmartCatchState = {
     readonly seenAtMs: number;
     readonly endsAtMs: number;
   } | null;
-  /** When this account's inventory was last registered, or null if never. */
-  readonly inventoryRegisteredAtMs: number | null;
   readonly buddy: { readonly name: string; readonly types: readonly string[] } | null;
   readonly smart: readonly TmcSmartCatchRow[];
   /** Enabled user presets with a command, in the user's order. */

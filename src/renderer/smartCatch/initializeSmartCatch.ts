@@ -92,10 +92,9 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
   const smartHeading = heading('Smart presets');
   const smartGroup = element('div', 'tmc-smart-catch-rows');
   const presetGroup = element('div', 'tmc-smart-catch-rows');
-  const inventory = element('div', 'tmc-smart-catch-note');
   const status = element('div', 'tmc-smart-catch-status');
   status.setAttribute('role', 'status');
-  openPanel.replaceChildren(top, buddyLine, smartHeading, smartGroup, heading('User presets'), presetGroup, inventory, status);
+  openPanel.replaceChildren(top, buddyLine, smartHeading, smartGroup, heading('User presets'), presetGroup, status);
 
   const editor = initializePresetEditor(tmc, getProfileId, getChannel);
 
@@ -150,8 +149,6 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
     smartGroup.hidden = state.smart.length === 0;
     renderRows(smartGroup, state.smart, '');
     renderRows(presetGroup, state.presets, state.hasSavedPresets ? 'No enabled user presets' : 'No preset saved');
-    inventory.textContent = state.inventoryRegisteredAtMs === null ? 'Inventory not registered: counts unknown.'
-      : `Inventory registered ${new Date(state.inventoryRegisteredAtMs).toLocaleString()}; counts follow what you throw and buy here.`;
     status.textContent = note;
   }
 
@@ -170,7 +167,11 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
     }
   }
 
-  /** Sends one command the user clicked, with the shared busy guard and a status line. Resolves true when sent. */
+  /**
+   * Sends one command the user clicked, with the shared busy guard. Success
+   * shows `done` (empty for none, as Android); a failure always says so.
+   * Resolves true when sent.
+   */
   async function sendOnce(label: string, done: string, send: (profileId: string, channel: string) => Promise<void>): Promise<boolean> {
     const profileId = getProfileId();
     const channel = getChannel();
@@ -185,7 +186,7 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
     void refresh();
     try {
       await send(profileId, channel);
-      note = `${done} in #${channel}.`;
+      note = done;
       return true;
     } catch {
       note = `${label} was not sent. Check that live chat is connected.`;
@@ -197,7 +198,7 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
   }
 
   async function throwRow(row: TmcSmartCatchRow): Promise<void> {
-    const sent = await sendOnce(row.label, `${row.label} sent`,
+    const sent = await sendOnce(row.label, '',
       (profileId, channel) => tmc.smartCatch.throwBall({ profileId, channel, kind: row.kind, key: row.key }));
     if (sent) setOpen(false);
   }
@@ -205,16 +206,16 @@ export function initializeSmartCatch(tmc: TmcRendererPreloadApi, getChannel: () 
   async function buyBall(ballId: string, label: string, rawQuantity: string): Promise<void> {
     const quantity = Number(rawQuantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PURCHASE_QUANTITY) {
-      note = `Enter a quantity from 1 to ${MAX_PURCHASE_QUANTITY}.`;
+      note = 'Invalid quantity';
       void refresh();
       return;
     }
-    await sendOnce(`${quantity} × ${label}`, `Purchase of ${quantity} × ${label} sent`,
+    await sendOnce(`${quantity} × ${label}`, `Purchase sent: ${quantity} × ${label}`,
       (profileId, channel) => tmc.smartCatch.buyBall({ profileId, channel, ballId, quantity }));
   }
 
   async function requestBuddy(): Promise<void> {
-    await sendOnce('!pokebuddy', '!pokebuddy sent', (profileId, channel) => tmc.smartCatch.requestBuddy({ profileId, channel }));
+    await sendOnce('!pokebuddy', '', (profileId, channel) => tmc.smartCatch.requestBuddy({ profileId, channel }));
   }
 
   buddyButton.addEventListener('click', () => void requestBuddy());

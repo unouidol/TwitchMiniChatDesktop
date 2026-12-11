@@ -325,7 +325,6 @@ export class TmcChannelChatController {
         this.appendLocalMessage('system', 'Use Login to sign in, load chat history and connect to live chat.');
         return;
       }
-      this.appendLocalMessage('system', `Loading history for #${normalizedChannel}...`);
       await this.tmc.accountChannels.setLast({ profileId: active.activeProfileId, channel: normalizedChannel });
       if (!this.isCurrentGeneration(generation)) return;
       const channelStateResult = await this.tmc.accountChannels.addRecent({
@@ -359,10 +358,6 @@ export class TmcChannelChatController {
         if (author.parentElement) this.searchController.add(author.parentElement, result.messages[index].user, result.messages[index].text);
       });
       this.rememberHistoryMessages(result.messages);
-      this.appendLocalMessage(
-        'system',
-        `Loaded ${result.messages.length} cached messages for #${result.channel}.`,
-      );
 
       await this.connectLiveForChannel(normalizedChannel, generation);
     } catch (error) {
@@ -621,11 +616,6 @@ export class TmcChannelChatController {
     }
 
     this.lastRenderedStatusKey = statusKey;
-
-    if (status.state === 'connected' && statusChannel) {
-      this.appendLocalMessage('system', `Live connected to #${statusChannel}`);
-      return;
-    }
 
     if (status.state === 'error' && status.message) {
       this.appendLocalMessage('system', status.message);

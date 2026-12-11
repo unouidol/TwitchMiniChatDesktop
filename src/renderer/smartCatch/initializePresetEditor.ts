@@ -169,7 +169,7 @@ export function initializePresetEditor(tmc: TmcRendererPreloadApi, getProfileId:
       if (canBuyBall(preset.ballId) && preset.ballId) {
         const ballId = preset.ballId;
         row.append(createBuyControls(preset.label || 'balls', quantities.get(preset.id) ?? '1', busy,
-          (value) => quantities.set(preset.id, value), (value) => void buy(ballId, value)));
+          (value) => quantities.set(preset.id, value), (value) => void buy(ballId, preset.label || 'balls', value)));
       }
       row.append(remove);
       return row;
@@ -195,18 +195,18 @@ export function initializePresetEditor(tmc: TmcRendererPreloadApi, getProfileId:
     }
   }
 
-  async function buy(ballId: string, raw: string): Promise<void> {
+  async function buy(ballId: string, label: string, raw: string): Promise<void> {
     const quantity = Number(raw);
     const channel = getChannel();
     if (!profileId) return;
     if (!channel) { status.textContent = 'Open a channel first.'; return; }
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PURCHASE_QUANTITY) {
-      status.textContent = `Enter a quantity from 1 to ${MAX_PURCHASE_QUANTITY}.`;
+      status.textContent = 'Invalid quantity';
       return;
     }
     const id = profileId;
-    if (await run('Sending purchase…', () => tmc.smartCatch.buyBall({ profileId: id, channel, ballId, quantity }))) {
-      status.textContent = `Purchase sent in #${channel}.`;
+    if (await run('', () => tmc.smartCatch.buyBall({ profileId: id, channel, ballId, quantity }))) {
+      status.textContent = `Purchase sent: ${quantity} × ${label}`;
       await refreshCounts();
     }
   }
@@ -230,7 +230,7 @@ export function initializePresetEditor(tmc: TmcRendererPreloadApi, getProfileId:
     if (ok) {
       // Reload what main kept, so blank rows and trimmed text show as saved.
       try { load(await tmc.smartCatch.getPresets(id)); } catch { savedSnapshot = JSON.stringify(presets); }
-      status.textContent = 'Presets saved.';
+      status.textContent = 'Catch presets saved';
       render();
     } else {
       status.textContent = 'The presets were not saved.';
@@ -281,15 +281,15 @@ export function initializePresetEditor(tmc: TmcRendererPreloadApi, getProfileId:
     if (!profileId) return;
     if (!channel) { status.textContent = 'Open a channel first.'; return; }
     const id = profileId;
-    void run('Sending !pokebuddy…', () => tmc.smartCatch.requestBuddy({ profileId: id, channel }))
-      .then((ok) => { if (ok) status.textContent = `!pokebuddy sent in #${channel}.`; });
+    void run('', () => tmc.smartCatch.requestBuddy({ profileId: id, channel }))
+      .then((ok) => { if (ok) status.textContent = ''; });
   });
   restore.addEventListener('click', () => ask('Replace your presets with the defaults and your registered balls? This is saved at once.', [
     { label: 'Restore', primary: true, run: () => {
       if (!profileId) return;
       const id = profileId;
       void run('Restoring…', async () => { load(await tmc.smartCatch.restorePresets(id)); })
-        .then((ok) => { status.textContent = ok ? 'Presets restored.' : 'The presets were not restored.'; render(); });
+        .then((ok) => { status.textContent = ok ? 'Preset list restored' : 'The presets were not restored.'; render(); });
     } },
     { label: 'Cancel', run: () => undefined },
   ]));

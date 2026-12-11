@@ -23,15 +23,32 @@ const MAX_LABEL_LENGTH = 40;
 const MAX_COMMAND_LENGTH = 200;
 const PRESET_ID = /^[A-Za-z0-9_.-]{1,80}$/;
 
-/** Android `CatchPresetStore.defaultPresets()`: the list a profile starts with. */
+/**
+ * Android `CatchPresetStore.defaultPresets()`: the list a profile starts with,
+ * without Repeat Ball (see {@link withoutRemovedPresets}).
+ */
 export const DEFAULT_CATCH_PRESETS: readonly TmcCatchPreset[] = [
   { id: 'normal', label: 'Pokeball', command: '!pokecatch', enabled: true, ballId: BALL_ID_BASIC_CATCH },
   { id: 'great', label: 'Greatball', command: '!pokecatch great ball', enabled: true, ballId: 'great_ball' },
   { id: 'ultra', label: 'Ultraball', command: '!pokecatch ultra ball', enabled: true, ballId: 'ultra_ball' },
   { id: 'timer', label: 'Timerball', command: '!pokecatch timer ball', enabled: true, ballId: 'timer_ball' },
   { id: 'quick', label: 'Quickball', command: '!pokecatch quick ball', enabled: true, ballId: 'quick_ball' },
-  { id: 'repeat', label: 'Repeatball', command: '!pokecatch repeat ball', enabled: true, ballId: 'repeat_ball' },
 ];
+
+/**
+ * Balls the desktop keeps out of user presets, unlike Android: Repeat Ball
+ * depends on the Pokédex and will be suggested by Smart Catch once the
+ * Pokédex is read (Federico, 2026-12-11).
+ */
+const REMOVED_PRESET_BALL_IDS = new Set(['repeat_ball']);
+
+/** Saved presets without the removed balls, so a list saved before the removal no longer shows them. */
+export function withoutRemovedPresets(presets: readonly TmcCatchPreset[]): TmcCatchPreset[] {
+  return presets.filter((preset) => {
+    const ballId = effectiveBallId(preset);
+    return !ballId || !REMOVED_PRESET_BALL_IDS.has(ballId);
+  });
+}
 
 /** Context-driven balls the editor hides: Smart presets show them when they fit (Android `UserCatchPresetEditorFilter`). */
 const EDITOR_HIDDEN_BALL_IDS = new Set([
@@ -146,7 +163,7 @@ function mergeMissingInventoryPresets(existing: readonly TmcCatchPreset[], balls
 
 /** The editor's list: the saved presets plus missing inventory balls, without context-driven balls. */
 export function editorPresets(saved: readonly TmcCatchPreset[], balls: readonly InventoryBall[]): TmcCatchPreset[] {
-  return mergeMissingInventoryPresets(saved, balls).filter((preset) => !preset.ballId || !EDITOR_HIDDEN_BALL_IDS.has(preset.ballId));
+  return withoutRemovedPresets(mergeMissingInventoryPresets(saved, balls)).filter((preset) => !preset.ballId || !EDITOR_HIDDEN_BALL_IDS.has(preset.ballId));
 }
 
 /** "Restore presets": one preset per catalog ball, filtered like the editor, plus inventory balls (Android `CatchPresetDefaultRestorer`). */

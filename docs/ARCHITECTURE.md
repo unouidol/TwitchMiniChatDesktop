@@ -637,7 +637,10 @@ so opening it does not shrink the chat.
   an alias owned by one entry only; a name not found still opens the panel with
   the standard balls.
 - **Buddy.** `@<login> Buddy: <name> (Lvl N)` from the PCG bot, stored for the
-  account with that login, drives Friend Ball.
+  account with that login, drives Friend Ball. Twitch emotes (from the message's
+  emote tags) and emoji are removed before reading the name; if the rest still
+  names no Pokémon, the longest run of words that does is used, so unmarked
+  third-party emote words around the name do not hide it.
 - **Scoring.** `src/shared/smartCatch/TmcSmartCatch.ts`, the same scores, time
   windows and reason texts as Android `CatchBallRecommender`. Repeat Ball is
   never suggested: it needs the Pokédex reading, not ported yet.
@@ -660,9 +663,12 @@ so opening it does not shrink the chat.
   Escape, a click outside it, and after a throw was sent; it stays open after
   `Buy` and `Pokébuddy`, which are usually followed by another click there.
 - **User presets.** `src/shared/smartCatch/TmcCatchPresets.ts` ports Android's
-  `CatchPresetStore` rules: the six defaults until the user saves, at most 50,
+  `CatchPresetStore` rules: the defaults until the user saves, at most 50,
   blank rows dropped, a blank label becomes `Preset N`, the ball id normalized
-  (`!pokecatch` alone is the basic catch). They are stored per account in
+  (`!pokecatch` alone is the basic catch). Unlike Android, Repeat Ball is kept
+  out of user presets (defaults, editor, restore, and lists saved earlier): it
+  depends on the Pokédex and will be suggested by the Smart section once the
+  Pokédex is read. They are stored per account in
   `tmc-smart-catch.json` and validated again in main on save; a malformed stored
   list falls back to the defaults. The renderer sends only the preset id to
   throw: main looks the command up and sends it only if the preset is still

@@ -845,3 +845,5 @@ button:focus-visible, summary:focus-visible, select:focus-visible {
 .tmc-preset-editor-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .tmc-preset-editor-confirm { display: flex; align-items: center; gap: 6px; padding: 8px; border: 1px solid #475569; border-radius: 8px; background: #1e293b; }
 .tmc-preset-editor-confirm p { flex: 1; margin: 0; font-size: 13px; }
+.tmc-chat-account-reminder { margin: 0; padding: 3px 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.14); color: #a5b4fc; font-size: 11px; }
+.tmc-chat-account-reminder[hidden] { display: none; }

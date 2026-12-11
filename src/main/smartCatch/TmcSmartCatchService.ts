@@ -5,12 +5,12 @@ import {
   type TmcSpawn,
 } from '../../shared/smartCatch/TmcSmartCatch';
 import {
-  DEFAULT_CATCH_PRESETS, editorPresets, effectiveBallId, restoredPresets, sanitizePresets, type TmcCatchPreset,
+  DEFAULT_CATCH_PRESETS, editorPresets, effectiveBallId, restoredPresets, sanitizePresets, withoutRemovedPresets, type TmcCatchPreset,
 } from '../../shared/smartCatch/TmcCatchPresets';
 import type {
   TmcPresetEditorState, TmcRegisterInventoryResult, TmcSmartCatchState, TmcThrowBallRequest,
 } from '../../shared/smartCatch/TmcSmartCatchModels';
-import type { TmcPokemonCatalog } from './TmcPokemonCatalog';
+import type { TmcPokemonCatalog, TmcPokemonEntry } from './TmcPokemonCatalog';
 import type { TmcInventoryReadResult } from './readPcgInventory';
 import { displayCounts, type TmcSmartCatchStore } from './TmcSmartCatchStore';
 
@@ -46,11 +46,11 @@ export class TmcSmartCatchService {
       this.observeSpawn(spawnName, message.timestampMs);
       return;
     }
-    const buddy = parseBuddyMessage(message.text);
+    const buddy = parseBuddyMessage(withoutTwitchEmotes(message));
     if (!buddy) return;
     const account = this.accounts().find((candidate) => candidate.username.toLowerCase() === buddy.login);
     if (!account) return;
-    const entry = this.catalog.find(buddy.name);
+    const entry = findPokemonIn(this.catalog, buddy.name);
     await this.store.saveBuddy(account.profileId, {
       name: entry?.name ?? buddy.name, types: entry?.types ?? [], level: buddy.level, updatedAtMs: this.now(),
     });
@@ -81,7 +81,7 @@ export class TmcSmartCatchService {
     const nowMs = this.now();
     const profile = await this.store.getProfile(profileId);
     const spawn = this.spawn && nowMs - this.spawn.seenAtMs < SPAWN_WINDOW_MS ? this.spawn : null;
-    const saved = (profile.presets ?? DEFAULT_CATCH_PRESETS).filter((preset) => preset.command.length > 0);
+    const saved = withoutRemovedPresets(profile.presets ?? DEFAULT_CATCH_PRESETS).filter((preset) => preset.command.length > 0);
     const enabled = saved.filter((preset) => preset.enabled)
       .map((preset) => ({ id: preset.id, label: preset.label, ballId: effectiveBallId(preset) }));
     const rows = buildPanelRows(spawn, profile.buddy, displayCounts(profile), enabled, nowMs);
@@ -89,7 +89,6 @@ export class TmcSmartCatchService {
       profileId,
       spawn: spawn ? { name: spawn.name, types: spawn.types, known: spawn.types.length > 0, seenAtMs: spawn.seenAtMs,
         endsAtMs: spawn.seenAtMs + SPAWN_WINDOW_MS } : null,
-      inventoryRegisteredAtMs: profile.inventory?.registeredAtMs ?? null,
       buddy: profile.buddy ? { name: profile.buddy.name, types: profile.buddy.types } : null,
       smart: rows.smart,
       presets: rows.presets,
@@ -144,7 +143,7 @@ export class TmcSmartCatchService {
   }
 
   private async presetsOf(profileId: string): Promise<readonly TmcCatchPreset[]> {
-    return (await this.store.getProfile(profileId)).presets ?? DEFAULT_CATCH_PRESETS;
+    return withoutRemovedPresets((await this.store.getProfile(profileId)).presets ?? DEFAULT_CATCH_PRESETS);
   }
 
   /** Adds a purchase after its `!pokeshop` command was sent. */
@@ -162,4 +161,31 @@ export class TmcSmartCatchService {
     await this.store.noteThrown(profileId, spent);
     this.onChanged();
   }
+}
+
+/** The message text with Twitch emotes removed: PCG can put channel emotes next to the buddy's name. */
+function withoutTwitchEmotes(message: TmcLiveChatMessage): string {
+  if (!message.fragments) return message.text;
+  return message.fragments.map((fragment) => fragment.kind === 'text' ? fragment.text : ' ').join('');
+}
+
+/** Most words a buddy text may carry around the name that are tried. */
+const MAX_NAME_WORDS = 8;
+
+/**
+ * The Pokémon named in a buddy text that may still carry emote words the chat
+ * did not mark (third-party emotes): the whole text first, then the longest run
+ * of words that names a Pokémon, leftmost first.
+ */
+function findPokemonIn(catalog: TmcPokemonCatalog, text: string): TmcPokemonEntry | null {
+  const whole = catalog.find(text);
+  if (whole) return whole;
+  const words = text.split(' ').slice(0, MAX_NAME_WORDS);
+  for (let length = words.length - 1; length > 0; length -= 1) {
+    for (let start = 0; start + length <= words.length; start += 1) {
+      const entry = catalog.find(words.slice(start, start + length).join(' '));
+      if (entry) return entry;
+    }
+  }
+  return null;
 }

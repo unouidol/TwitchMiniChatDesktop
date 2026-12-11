@@ -80,7 +80,7 @@ test('rows: Smart excludes standard, hidden and empty balls; user presets keep t
 });
 
 test('presets follow Android: defaults, ball inference, sanitizing and inventory merge', () => {
-  assert.deepEqual(presetsLib.DEFAULT_CATCH_PRESETS.map((preset) => preset.id), ['normal', 'great', 'ultra', 'timer', 'quick', 'repeat']);
+  assert.deepEqual(presetsLib.DEFAULT_CATCH_PRESETS.map((preset) => preset.id), ['normal', 'great', 'ultra', 'timer', 'quick']);
   assert.equal(presetsLib.effectiveBallId({ id: 'x', label: 'L', command: '!pokecatch', enabled: true, ballId: null }), 'auto_catch_basic');
   assert.equal(presetsLib.effectiveBallId({ id: 'x', label: 'Net', command: '!pokecatch net ball', enabled: true, ballId: null }), 'auto_catch_basic',
     'as Android CatchPresetBallHelper: any pokecatch command without a stored ball reads as the basic catch');
@@ -107,6 +107,8 @@ test('presets follow Android: defaults, ball inference, sanitizing and inventory
   const restored = presetsLib.restoredPresets(balls);
   assert.ok(restored.some((preset) => preset.ballId === 'auto_catch_basic'));
   assert.ok(!restored.some((preset) => preset.ballId === 'heavy_ball'));
+  assert.ok(!restored.some((preset) => preset.ballId === 'repeat_ball'), 'Repeat Ball is left to Smart Catch on the desktop');
+  assert.ok(!presetsLib.editorPresets([], [{ ballId: 'repeat_ball', name: 'Repeat Ball', count: 3 }]).length);
   assert.ok(presetsLib.presetMatchesSearch(restored[0], restored[0].ballId));
   assert.ok(!presetsLib.presetMatchesSearch(restored[0], 'zzz'));
   assert.deepEqual(presetsLib.newEmptyPreset(5, 2), { id: 'custom_5_2', label: '', command: '', enabled: false, ballId: null });
@@ -127,6 +129,8 @@ test('chat parsers follow Android', () => {
   assert.equal(sc.parseSpawnMessage('Pikachu fled'), null);
   assert.deepEqual(sc.parseBuddyMessage('@Some_User Buddy: Lapras (Lvl 32) 👀 Avg IV: 21'), { login: 'some_user', name: 'Lapras', level: 32 });
   assert.equal(sc.parseBuddyMessage('Buddy: Lapras'), null);
+  assert.equal(sc.parseBuddyMessage('@a Buddy: ✨ Lapras ❤️ (Lvl 3)').name, 'Lapras', 'emoji are not part of the name');
+  assert.equal(sc.parseBuddyMessage('@a Buddy: 🔥'), null);
   assert.equal(sc.ballIdFromName('Poke Ball'), 'poke_ball');
   assert.equal(sc.ballIdFromName('Poké Ball'), 'poke_ball');
   assert.equal(sc.ballIdFromName(' Great  Cherish Ball '), 'great_cherish_ball');
@@ -220,6 +224,12 @@ test('the service reads only PCG bot messages and keeps a spawn for 90 seconds',
   assert.ok(state.smart.some((row) => row.ballId === 'net_ball'));
   await service.observeChatMessage(msg('pokemoncommunitygame', '@alpha Buddy: Squirtle (Lvl 5)'));
   assert.ok((await service.getState('A')).smart.some((row) => row.ballId === 'friend_ball'), 'buddy shares Water');
+  await service.observeChatMessage({ ...msg('pokemoncommunitygame', '@alpha Buddy: pcgShiny Pikachu ✨ (Lvl 9)'),
+    fragments: [{ kind: 'text', text: '@alpha Buddy: ' }, { kind: 'emote', provider: 'twitch', id: '1', text: 'pcgShiny' },
+      { kind: 'text', text: ' Pikachu ✨ (Lvl 9)' }] });
+  assert.equal((await service.getState('A')).buddy.name, 'Pikachu', 'Twitch emotes and emoji are removed from the name');
+  await service.observeChatMessage(msg('pokemoncommunitygame', '@alpha Buddy: catJAM Squirtle PogU (Lvl 5)'));
+  assert.deepEqual((await service.getState('A')).buddy, { name: 'Squirtle', types: ['Water'] }, 'unmarked emote words around the name are skipped');
   await service.observeChatMessage(msg('pokemoncommunitygame', '@stranger Buddy: Charmander'));
   assert.equal((await service.getState('A')).buddy.name, 'Squirtle', 'buddies of other users are ignored');
   await service.observeChatMessage(msg('pokemoncommunitygame', 'A wild Notapokemon appears'));
@@ -241,6 +251,9 @@ test('the service reads only PCG bot messages and keeps a spawn for 90 seconds',
   await service.noteThrown('A', null);
   const editor = await service.getPresetEditor('A');
   assert.ok(editor.presets.some((preset) => preset.id === 'auto_premier_ball'), 'the editor adds registered balls');
+  await service.savePresets('A', [{ id: 'old', label: 'Repeat', command: '!pokecatch repeat ball', enabled: true, ballId: 'repeat_ball' }]);
+  assert.deepEqual([(await service.getState('A')).presets, await service.throwFor({ profileId: 'A', kind: 'preset', key: 'old' })], [[], null],
+    'a Repeat Ball preset saved earlier is no longer shown or thrown');
   await service.savePresets('A', [{ id: 'mine', label: 'Mine', command: '!pokecatch dusk ball', enabled: true, ballId: null },
     { id: 'off', label: 'Off', command: '!pokecatch great ball', enabled: false, ballId: null }]);
   const saved = await service.getState('A');
@@ -294,7 +307,7 @@ test('the inventory read requires two identical answers and reports a missing PC
 });
 
 test('panel text', () => {
-  const base = { profileId: 'A', inventoryRegisteredAtMs: null, buddy: null, smart: [], presets: [], hasSavedPresets: true, nowMs: NOW };
+  const base = { profileId: 'A', buddy: null, smart: [], presets: [], hasSavedPresets: true, nowMs: NOW };
   assert.equal(describeSpawn({ ...base, spawn: null }), 'No active spawn');
   assert.equal(describeSpawn({ ...base, spawn: { name: 'Lapras', types: ['Water', 'Ice'], known: true, seenAtMs: NOW, endsAtMs: NOW + 89_001 } }), 'Lapras · Water/Ice · 90s');
   assert.equal(describeSpawn({ ...base, spawn: { name: 'Foo', types: [], known: false, seenAtMs: NOW, endsAtMs: NOW } }), 'Foo · not in the Pokémon list · 0s');
