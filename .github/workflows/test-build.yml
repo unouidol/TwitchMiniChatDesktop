@@ -1,0 +1,68 @@
+name: Test build
+
+# Packages one commit of any branch for a manual test on Windows, as a portable
+# folder in a workflow artifact. It is not a release: no installer, no tag, no
+# draft, no upload anywhere else, kept 7 days. The app keeps the version in
+# package.json, so it shares the installed app's profile (accounts, settings):
+# close the installed TMC desktop before starting it.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Windows test build
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Behavior tests, types and lint
+        run: |
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw 'npm test failed' }
+          npm run typecheck
+          if ($LASTEXITCODE -ne 0) { throw 'typecheck failed' }
+          npm run lint
+          if ($LASTEXITCODE -ne 0) { throw 'lint failed' }
+
+      - name: Package the application
+        run: |
+          npm run package -- --platform=win32 --arch=x64
+          if ($LASTEXITCODE -ne 0) { throw 'package failed' }
+          $dirty = git status --porcelain
+          if ($dirty) { throw "Build changed tracked files:`n$dirty" }
+          $short = $env:GITHUB_SHA.Substring(0, 7)
+          "TMC desktop test build of $env:GITHUB_REF_NAME at $env:GITHUB_SHA. Not a release. Close the installed TMC desktop, then run TMC-desktop.exe from this folder." |
+            Set-Content -LiteralPath out/twitchminichatdesktop-win32-x64/TEST-BUILD.txt
+          "SHORT_SHA=$short" >> $env:GITHUB_ENV
+
+      - name: Retain the packaged folder
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tmc-desktop-test-${{ env.SHORT_SHA }}-windows-x64
+          retention-days: 7
+          if-no-files-found: error
+          path: out/twitchminichatdesktop-win32-x64/
