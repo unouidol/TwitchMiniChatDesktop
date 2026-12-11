@@ -120,7 +120,8 @@ They apply here unchanged unless a sentence says otherwise.
   with their reason.
 - **Never screenshot the accounts list of the installed app.** It holds accounts
   that must not be made public (maintainer's ruling for both apps, 2026-11-14). Take
-  such a screenshot only from a development profile that holds test accounts.
+  such a screenshot only from TMC desktop Dev (own profile, see
+  `docs/windows-local-package.md`) signed in with test accounts.
 
 ### Tool behavior already diagnosed
 
