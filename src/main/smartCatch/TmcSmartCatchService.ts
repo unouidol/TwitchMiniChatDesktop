@@ -1,10 +1,15 @@
 import type { TmcLiveChatMessage } from '../../shared/chat/TmcChatModels';
 import {
-  BALL_ID_BASIC_CATCH, PCG_BOT_LOGIN, SPAWN_WINDOW_MS, basicCatchSpends, buildSmartCatchRows, findCatalogBall,
+  BALL_ID_BASIC_CATCH, PCG_BOT_LOGIN, SPAWN_WINDOW_MS, basicCatchSpends, buildPanelRows, findCatalogBall,
   normalizePokemonName, parseBuddyMessage, parseSpawnMessage, shouldReplaceSpawn,
   type TmcSpawn,
 } from '../../shared/smartCatch/TmcSmartCatch';
-import type { TmcSmartCatchState, TmcRegisterInventoryResult } from '../../shared/smartCatch/TmcSmartCatchModels';
+import {
+  DEFAULT_CATCH_PRESETS, editorPresets, effectiveBallId, restoredPresets, sanitizePresets, type TmcCatchPreset,
+} from '../../shared/smartCatch/TmcCatchPresets';
+import type {
+  TmcPresetEditorState, TmcRegisterInventoryResult, TmcSmartCatchState, TmcThrowBallRequest,
+} from '../../shared/smartCatch/TmcSmartCatchModels';
 import type { TmcPokemonCatalog } from './TmcPokemonCatalog';
 import type { TmcInventoryReadResult } from './readPcgInventory';
 import { displayCounts, type TmcSmartCatchStore } from './TmcSmartCatchStore';
@@ -76,7 +81,10 @@ export class TmcSmartCatchService {
     const nowMs = this.now();
     const profile = await this.store.getProfile(profileId);
     const spawn = this.spawn && nowMs - this.spawn.seenAtMs < SPAWN_WINDOW_MS ? this.spawn : null;
-    const rows = buildSmartCatchRows(spawn, profile.buddy, displayCounts(profile), nowMs);
+    const saved = (profile.presets ?? DEFAULT_CATCH_PRESETS).filter((preset) => preset.command.length > 0);
+    const enabled = saved.filter((preset) => preset.enabled)
+      .map((preset) => ({ id: preset.id, label: preset.label, ballId: effectiveBallId(preset) }));
+    const rows = buildPanelRows(spawn, profile.buddy, displayCounts(profile), enabled, nowMs);
     return {
       profileId,
       spawn: spawn ? { name: spawn.name, types: spawn.types, known: spawn.types.length > 0, seenAtMs: spawn.seenAtMs,
@@ -84,7 +92,8 @@ export class TmcSmartCatchService {
       inventoryRegisteredAtMs: profile.inventory?.registeredAtMs ?? null,
       buddy: profile.buddy ? { name: profile.buddy.name, types: profile.buddy.types } : null,
       smart: rows.smart,
-      standard: rows.standard,
+      presets: rows.presets,
+      hasSavedPresets: saved.length > 0,
       nowMs,
     };
   }
@@ -99,11 +108,43 @@ export class TmcSmartCatchService {
   }
 
   /**
-   * The command for a ball the user chose, or null for an unknown ball. The
-   * caller sends it once, on that click, and then calls {@link noteThrown}.
+   * The command and ball of a row the user clicked, or null when the row no
+   * longer exists. A preset's command is read from the store, never taken from
+   * the renderer. The caller sends it once and then calls {@link noteThrown}.
    */
-  commandFor(ballId: string): string | null {
-    return findCatalogBall(ballId)?.command ?? null;
+  async throwFor(request: Pick<TmcThrowBallRequest, 'profileId' | 'kind' | 'key'>): Promise<{ command: string; ballId: string | null } | null> {
+    if (request.kind === 'smart') {
+      const ball = findCatalogBall(request.key);
+      return ball ? { command: ball.command, ballId: ball.ballId } : null;
+    }
+    const preset = (await this.presetsOf(request.profileId)).find((candidate) => candidate.id === request.key);
+    return preset && preset.enabled && preset.command ? { command: preset.command, ballId: effectiveBallId(preset) } : null;
+  }
+
+  /** The preset editor's list: saved presets plus registered balls, as Android's editor opens. */
+  async getPresetEditor(profileId: string): Promise<TmcPresetEditorState> {
+    const profile = await this.store.getProfile(profileId);
+    const counts = displayCounts(profile);
+    return { profileId, presets: editorPresets(profile.presets ?? DEFAULT_CATCH_PRESETS, profile.inventory?.balls ?? []),
+      counts: counts ? Object.fromEntries(counts) : null };
+  }
+
+  /** Saves the editor's list after validating it. */
+  async savePresets(profileId: string, presets: unknown): Promise<void> {
+    await this.store.savePresets(profileId, sanitizePresets(presets));
+    this.onChanged();
+  }
+
+  /** "Restore presets": saves the catalog defaults plus registered balls, as Android does, and returns them. */
+  async restorePresets(profileId: string): Promise<TmcPresetEditorState> {
+    const profile = await this.store.getProfile(profileId);
+    await this.store.savePresets(profileId, restoredPresets(profile.inventory?.balls ?? []));
+    this.onChanged();
+    return this.getPresetEditor(profileId);
+  }
+
+  private async presetsOf(profileId: string): Promise<readonly TmcCatchPreset[]> {
+    return (await this.store.getProfile(profileId)).presets ?? DEFAULT_CATCH_PRESETS;
   }
 
   /** Adds a purchase after its `!pokeshop` command was sent. */
@@ -113,7 +154,8 @@ export class TmcSmartCatchService {
   }
 
   /** Counts one thrown ball after its command was sent (the basic catch spends Poké, then Premier). */
-  async noteThrown(profileId: string, ballId: string): Promise<void> {
+  async noteThrown(profileId: string, ballId: string | null): Promise<void> {
+    if (!ballId) return;
     let spent: string | null = ballId;
     if (ballId === BALL_ID_BASIC_CATCH) spent = basicCatchSpends(displayCounts(await this.store.getProfile(profileId)));
     if (!spent) return;

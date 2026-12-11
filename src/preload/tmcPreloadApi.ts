@@ -4,7 +4,7 @@
   type IpcRendererEvent,
 } from 'electron';
 
-import type { TmcBuyBallRequest, TmcChatCommandRequest, TmcRegisterInventoryResult, TmcSmartCatchState, TmcThrowBallRequest } from '../shared/smartCatch/TmcSmartCatchModels';
+import type { TmcBuyBallRequest, TmcChatCommandRequest, TmcPresetEditorState, TmcRegisterInventoryResult, TmcSavePresetsRequest, TmcSmartCatchState, TmcThrowBallRequest } from '../shared/smartCatch/TmcSmartCatchModels';
 import type {
   TmcAccountListResult,
   TmcActiveAccountResult,
@@ -306,6 +306,9 @@ type TmcPreloadApi = {
     readonly throwBall: (request: TmcThrowBallRequest) => Promise<void>;
     readonly buyBall: (request: TmcBuyBallRequest) => Promise<void>;
     readonly requestBuddy: (request: TmcChatCommandRequest) => Promise<void>;
+    readonly getPresets: (profileId: string) => Promise<TmcPresetEditorState>;
+    readonly savePresets: (request: TmcSavePresetsRequest) => Promise<void>;
+    readonly restorePresets: (profileId: string) => Promise<TmcPresetEditorState>;
     readonly onChanged: (callback: () => void) => () => void;
   };
   readonly emotes: { readonly getCatalog: (request: TmcEmoteCatalogRequest) => Promise<TmcEmoteCatalog> };
@@ -756,6 +759,9 @@ function createTmcPreloadApi(): TmcPreloadApi {
       throwBall: (request: TmcThrowBallRequest): Promise<void> => ipcRenderer.invoke(TMC_IPC_CHANNELS.SMART_CATCH_THROW, request),
       buyBall: (request: TmcBuyBallRequest): Promise<void> => ipcRenderer.invoke(TMC_IPC_CHANNELS.SMART_CATCH_BUY, request),
       requestBuddy: (request: TmcChatCommandRequest): Promise<void> => ipcRenderer.invoke(TMC_IPC_CHANNELS.SMART_CATCH_REQUEST_BUDDY, request),
+      getPresets: (profileId: string): Promise<TmcPresetEditorState> => ipcRenderer.invoke(TMC_IPC_CHANNELS.SMART_CATCH_GET_PRESETS, profileId),
+      savePresets: (request: TmcSavePresetsRequest): Promise<void> => ipcRenderer.invoke(TMC_IPC_CHANNELS.SMART_CATCH_SAVE_PRESETS, request),
+      restorePresets: (profileId: string): Promise<TmcPresetEditorState> => ipcRenderer.invoke(TMC_IPC_CHANNELS.SMART_CATCH_RESTORE_PRESETS, profileId),
       onChanged: (callback: () => void): (() => void) => subscribeToIpcEvent<null>(TMC_IPC_CHANNELS.SMART_CATCH_CHANGED, () => callback()),
     },
 

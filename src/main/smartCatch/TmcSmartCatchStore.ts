@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { JsonFileStore } from '../storage/JsonFileStore';
 import type { TmcBuddy } from '../../shared/smartCatch/TmcSmartCatch';
+import { sanitizePresets, type TmcCatchPreset } from '../../shared/smartCatch/TmcCatchPresets';
 import type { TmcInventoryBall } from './readPcgInventory';
 
 /**
@@ -17,12 +18,14 @@ export type TmcSmartCatchProfile = {
   readonly thrown: Readonly<Record<string, number>>;
   readonly bought: Readonly<Record<string, number>>;
   readonly buddy: TmcBuddy | null;
+  /** The user's catch presets, or null until they are first saved (the Android defaults apply). */
+  readonly presets: readonly TmcCatchPreset[] | null;
 };
 
 /** Profiles are stored as a list, not an object keyed by id, so no id can collide with an object property. */
 type Persisted = { readonly version: 1; readonly profiles: ReadonlyMap<string, TmcSmartCatchProfile> };
 
-const EMPTY_PROFILE: TmcSmartCatchProfile = { inventory: null, thrown: {}, bought: {}, buddy: null };
+const EMPTY_PROFILE: TmcSmartCatchProfile = { inventory: null, thrown: {}, bought: {}, buddy: null, presets: null };
 const BALL_ID = /^[a-z0-9][a-z0-9_]{0,63}$/;
 
 const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 1_000_000;
@@ -48,7 +51,15 @@ function readProfile(value: unknown): TmcSmartCatchProfile {
   const buddy = rawBuddy && typeof rawBuddy.name === 'string' && isStringList(rawBuddy.types) && isTime(rawBuddy.updatedAtMs)
     && (rawBuddy.level === null || isCount(rawBuddy.level))
     ? { name: rawBuddy.name, types: rawBuddy.types, level: rawBuddy.level ?? null, updatedAtMs: rawBuddy.updatedAtMs } : null;
-  return { inventory, thrown, bought, buddy };
+  let presets: TmcCatchPreset[] | null = null;
+  if (Array.isArray(raw.presets)) {
+    try {
+      presets = sanitizePresets(raw.presets);
+    } catch {
+      presets = null;
+    }
+  }
+  return { inventory, thrown, bought, buddy, presets };
 }
 
 /** Ball id → count map from the file; anything malformed is dropped. */
@@ -102,6 +113,11 @@ export class TmcSmartCatchStore {
     return this.update(profileId, (current) => ({
       ...current, bought: { ...current.bought, [ballId]: Math.min(1_000_000, (current.bought[ballId] ?? 0) + quantity) },
     }));
+  }
+
+  /** Replaces the user's presets (already validated by the caller). */
+  savePresets(profileId: string, presets: readonly TmcCatchPreset[]): Promise<TmcSmartCatchProfile> {
+    return this.update(profileId, (current) => ({ ...current, presets }));
   }
 
   saveBuddy(profileId: string, buddy: TmcBuddy): Promise<TmcSmartCatchProfile> {

@@ -651,6 +651,34 @@ button next to the emote button, above the composer like the emote picker.
   Counts shown are registered minus thrown plus bought since, per account, in
   `tmc-smart-catch.json`; registering again resets them. Data of accounts no
   longer on the computer is dropped at the next start.
+- **Panel.** Two sections, as Android `QuickCatchMenuBuilder`: `Smart presets`
+  (spawn-specific balls with score > 0, without the basic, Great and Ultra balls,
+  Master/Cherish, or balls the registered inventory has none of) and
+  `User presets` (the enabled presets with a command, in the user's order;
+  recommendation reasons only shown under them). The panel closes with its `×`,
+  Escape, a click outside it, and after a throw was sent; it stays open after
+  `Buy` and `Pokébuddy`, which are usually followed by another click there.
+- **User presets.** `src/shared/smartCatch/TmcCatchPresets.ts` ports Android's
+  `CatchPresetStore` rules: the six defaults until the user saves, at most 50,
+  blank rows dropped, a blank label becomes `Preset N`, the ball id normalized
+  (`!pokecatch` alone is the basic catch). They are stored per account in
+  `tmc-smart-catch.json` and validated again in main on save; a malformed stored
+  list falls back to the defaults. The renderer sends only the preset id to
+  throw: main looks the command up and sends it only if the preset is still
+  there and enabled. The editor (`Edit presets` in the panel, or right-click on
+  the Poké Ball button, Android's long press) has search, `Enable all`, drag or
+  arrow-key reordering (refused while searching, so visible positions match the
+  saved order), enabled/label/command per row, count, `Buy` on Poké/Great/Ultra,
+  `Remove`, `Add`, `Pokébuddy`, `Restore presets` (asks first, then saves the
+  catalog defaults plus registered balls at once, as Android) and `Save`.
+  Opening it adds a preset for each registered ball no preset throws yet, and
+  hides context-driven balls (type, weight, speed, HP, evolution stage) that the
+  Smart section shows when they fit. Closing with unsaved changes asks
+  `Save` / `Discard` / `Cancel`. While it is open the PCG view is hidden like
+  for the other local dialogs.
+- **Pokédex list.** The game is the source of truth on both apps; the backend
+  may lag behind them. So the desktop never reads the dex list back from the
+  backend: it will read the Pokédex from PCG and only upload to it.
 
 ## Known gaps to address incrementally
 

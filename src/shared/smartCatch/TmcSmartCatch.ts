@@ -35,7 +35,7 @@ const entry = (ballId: string, label: string, command = `!pokecatch ${label.toLo
   ({ ballId, label, command });
 
 /** Same entries and order as Android `CatchBallCatalog.entries`. */
-const TMC_BALL_CATALOG: readonly TmcBallCatalogEntry[] = [
+export const TMC_BALL_CATALOG: readonly TmcBallCatalogEntry[] = [
   entry(BALL_ID_BASIC_CATCH, 'Poke', '!pokecatch'),
   entry('great_ball', 'Great'),
   entry('ultra_ball', 'Ultra'),
@@ -84,9 +84,15 @@ export function findCatalogBall(ballId: unknown): TmcBallCatalogEntry | null {
  */
 const SHOP_BALLS: ReadonlyMap<string, { readonly shopName: string; readonly boughtBallId: string }> = new Map([
   [BALL_ID_BASIC_CATCH, { shopName: 'poke ball', boughtBallId: 'poke_ball' }],
+  ['poke_ball', { shopName: 'poke ball', boughtBallId: 'poke_ball' }],
   ['great_ball', { shopName: 'great ball', boughtBallId: 'great_ball' }],
   ['ultra_ball', { shopName: 'ultra ball', boughtBallId: 'ultra_ball' }],
 ]);
+
+/** Whether the panel and the preset editor offer `Buy` for this ball. */
+export function canBuyBall(ballId: string | null): boolean {
+  return !!ballId && SHOP_BALLS.has(ballId);
+}
 
 /** Largest purchase the panel sends in one command. */
 export const MAX_PURCHASE_QUANTITY = 999;
@@ -102,7 +108,8 @@ export function purchaseFor(ballId: string, quantity: number): { readonly comman
 export const BUDDY_COMMAND = '!pokebuddy';
 
 /** Balls always shown in the standard section (Android's core standard presets). */
-const STANDARD_BALL_IDS: readonly string[] = [BALL_ID_BASIC_CATCH, 'great_ball', 'ultra_ball'];
+/** Never Smart suggestions: they are user presets (Android `isExcludedFromSmartPresets`). */
+const STANDARD_BALL_IDS: readonly string[] = [BALL_ID_BASIC_CATCH, 'poke_ball', 'great_ball', 'ultra_ball'];
 const HIDDEN_BALL_IDS = new Set(['master_ball', 'cherish_ball', 'great_cherish_ball', 'ultra_cherish_ball']);
 
 /** Spawn data the recommender reads; statistics are null when the catalog lacks them. */
@@ -216,17 +223,21 @@ export function scoreBall(ballId: string, spawn: TmcSpawn | null, buddy: TmcBudd
 }
 
 export type TmcSmartCatchRow = {
-  readonly ballId: string;
+  /** Catalog ball id for a Smart row, preset id for a user preset row. */
+  readonly key: string;
+  readonly kind: 'smart' | 'preset';
+  /** The ball this row throws, when known. */
+  readonly ballId: string | null;
   readonly label: string;
-  readonly score: number;
-  readonly reasons: readonly string[];
-  /** Displayed count, or null while no inventory was registered for this account. */
+  /** Text under the label: reasons, the basic catch's ball, or the buddy for Friend Ball. Empty when none. */
+  readonly subtitle: string;
+  /** Displayed count, or null while no inventory was registered or the ball is unknown. */
   readonly count: number | null;
-  /** Ball the basic catch would spend now (Poké, then Premier); only for the basic catch row. */
-  readonly spends?: 'poke_ball' | 'premier_ball';
   /** Poké, Great and Ultra can be bought from their row, as on Android. */
   readonly canBuy: boolean;
-  /** Time-sensitive suggestions get a tinted row, as on Android. */
+  /** Friend Ball rows carry the Pokébuddy button, as on Android. */
+  readonly isFriendBall: boolean;
+  /** Smart Quick and Timer Ball rows are tinted, as on Android. */
   readonly highlight: 'quick' | 'timer' | null;
 };
 
@@ -234,7 +245,7 @@ export type TmcSmartCatchRow = {
  * The count shown for a ball. The basic catch shows Poké Balls, or Premier Balls
  * once Poké Balls run out, like Android `BasicCatchPresetDisplayHelper`.
  */
-function displayedCount(ballId: string, counts: ReadonlyMap<string, number> | null): number | null {
+export function displayedCount(ballId: string, counts: ReadonlyMap<string, number> | null): number | null {
   if (!counts) return null;
   if (ballId === BALL_ID_BASIC_CATCH) {
     const poke = counts.get('poke_ball') ?? 0;
@@ -251,41 +262,70 @@ export function basicCatchSpends(counts: ReadonlyMap<string, number> | null): 'p
   return null;
 }
 
-function toRow(ball: TmcBallCatalogEntry, score: TmcBallScore, counts: ReadonlyMap<string, number> | null): TmcSmartCatchRow {
-  const spends = ball.ballId === BALL_ID_BASIC_CATCH ? basicCatchSpends(counts) : null;
-  return {
-    ballId: ball.ballId,
-    label: ball.label,
-    score: score.score,
-    reasons: score.reasons.map((reason) => TMC_BALL_REASON_LABELS[reason]),
-    count: displayedCount(ball.ballId, counts),
-    ...(spends ? { spends } : {}),
-    canBuy: SHOP_BALLS.has(ball.ballId),
-    highlight: ball.ballId === 'quick_ball' ? 'quick' : ball.ballId === 'timer_ball' ? 'timer' : null,
-  };
+/** Buddy text of Friend Ball rows (Android `FriendBallSubtitleFormatter`). */
+function buddySubtitle(buddy: TmcBuddy | null): string {
+  if (!buddy) return 'Buddy unknown';
+  const types = buddy.types.length ? buddy.types.join(' / ') : null;
+  if (buddy.level !== null && types) return `Buddy: ${buddy.name} (Lvl ${buddy.level} • ${types})`;
+  if (buddy.level !== null) return `Buddy: ${buddy.name} (Lvl ${buddy.level})`;
+  if (types) return `Buddy: ${buddy.name} (${types})`;
+  return `Buddy: ${buddy.name}`;
 }
 
+/** The basic catch's subtitle: which ball it spends now (Android `BasicCatchPresetDisplayHelper.buildSubtitle`). */
+function basicSubtitle(counts: ReadonlyMap<string, number> | null, rate: string): string {
+  const spends = basicCatchSpends(counts);
+  if (counts && !spends) return 'No Poké Ball or Premier Ball available';
+  const using = spends === 'premier_ball' ? 'Using Premier Ball' : 'Using Poké Ball';
+  return rate ? `${using} • ${rate}` : using;
+}
+
+const CORE_STANDARD_BALL_IDS = new Set([BALL_ID_BASIC_CATCH, 'poke_ball', 'great_ball', 'ultra_ball']);
+
+function subtitleFor(ballId: string | null, score: TmcBallScore, showReasons: boolean, buddy: TmcBuddy | null,
+  counts: ReadonlyMap<string, number> | null): string {
+  const rate = showReasons ? score.reasons.map((reason) => TMC_BALL_REASON_LABELS[reason]).join(' • ') : '';
+  if (ballId === 'friend_ball') return buddySubtitle(buddy);
+  if (ballId === BALL_ID_BASIC_CATCH) return basicSubtitle(counts, rate);
+  return rate;
+}
+
+/** A user preset as the panel shows it; the command stays in the main process. */
+export type TmcPanelPreset = { readonly id: string; readonly label: string; readonly ballId: string | null };
+
 /**
- * Builds the two panel sections.
+ * Builds the panel's two sections, as Android `QuickCatchMenuBuilder`:
  *
- * - Smart: spawn-specific suggestions from the whole catalog, score > 0, without
- *   the standard balls and the hidden ones, and without balls the registered
- *   inventory has none of (kept while no inventory is known).
- * - Standard: Poké (basic catch), Great and Ultra, always shown.
- *
- * Both sorted by score, then catalog order.
+ * - Smart: spawn-specific suggestions from the whole catalog, score > 0,
+ *   without the basic, Great and Ultra balls and the hidden ones, and without
+ *   balls the registered inventory has none of (kept while no inventory is
+ *   known). Sorted by score, then catalog order.
+ * - User presets: the enabled presets with a command, in the user's order;
+ *   a recommendation only adds its reason under the row.
  */
-export function buildSmartCatchRows(spawn: TmcSpawn | null, buddy: TmcBuddy | null,
-  counts: ReadonlyMap<string, number> | null, nowMs: number): { smart: TmcSmartCatchRow[]; standard: TmcSmartCatchRow[] } {
-  const scoredBalls = TMC_BALL_CATALOG.map((ball, index) => ({ ball, index, score: scoreBall(ball.ballId, spawn, buddy, null, nowMs) }))
-    .sort((left, right) => right.score.score - left.score.score || left.index - right.index);
-  const smart = spawn ? scoredBalls
+export function buildPanelRows(spawn: TmcSpawn | null, buddy: TmcBuddy | null, counts: ReadonlyMap<string, number> | null,
+  presets: readonly TmcPanelPreset[], nowMs: number): { smart: TmcSmartCatchRow[]; presets: TmcSmartCatchRow[] } {
+  const smart = spawn ? TMC_BALL_CATALOG.map((ball, index) => ({ ball, index, score: scoreBall(ball.ballId, spawn, buddy, null, nowMs) }))
     .filter(({ ball, score }) => score.score > 0 && !STANDARD_BALL_IDS.includes(ball.ballId) && !HIDDEN_BALL_IDS.has(ball.ballId))
     .filter(({ ball }) => !counts || (displayedCount(ball.ballId, counts) ?? 0) > 0)
-    .map(({ ball, score }) => toRow(ball, score, counts)) : [];
-  const standard = scoredBalls.filter(({ ball }) => STANDARD_BALL_IDS.includes(ball.ballId))
-    .map(({ ball, score }) => toRow(ball, score, counts));
-  return { smart, standard };
+    .sort((left, right) => right.score.score - left.score.score || left.index - right.index)
+    .map(({ ball, score }): TmcSmartCatchRow => ({
+      key: ball.ballId, kind: 'smart', ballId: ball.ballId, label: ball.label,
+      subtitle: subtitleFor(ball.ballId, score, true, buddy, counts),
+      count: displayedCount(ball.ballId, counts), canBuy: canBuyBall(ball.ballId), isFriendBall: ball.ballId === 'friend_ball',
+      highlight: ball.ballId === 'quick_ball' ? 'quick' : ball.ballId === 'timer_ball' ? 'timer' : null,
+    })) : [];
+  const presetRows = presets.map((preset): TmcSmartCatchRow => {
+    const score = preset.ballId ? scoreBall(preset.ballId, spawn, buddy, null, nowMs) : NONE;
+    const showReasons = !!preset.ballId && !HIDDEN_BALL_IDS.has(preset.ballId) && (score.score > 0 || CORE_STANDARD_BALL_IDS.has(preset.ballId));
+    return {
+      key: preset.id, kind: 'preset', ballId: preset.ballId, label: preset.label,
+      subtitle: subtitleFor(preset.ballId, score, showReasons, buddy, counts),
+      count: preset.ballId ? displayedCount(preset.ballId, counts) : null,
+      canBuy: canBuyBall(preset.ballId), isFriendBall: preset.ballId === 'friend_ball', highlight: null,
+    };
+  });
+  return { smart, presets: presetRows };
 }
 
 /** Same key as Android `PcgPokemonNameNormalizer`: accent-, case- and punctuation-insensitive. */

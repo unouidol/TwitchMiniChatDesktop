@@ -14,6 +14,8 @@ const { TmcSmartCatchStore, displayCounts } = require('../.test-build/main/smart
 const { TmcSmartCatchService } = require('../.test-build/main/smartCatch/TmcSmartCatchService.js');
 global.document = global.document || undefined;
 const { describeSpawn, describeCount } = require('../.test-build/renderer/smartCatch/initializeSmartCatch.js');
+const { movePreset } = require('../.test-build/renderer/smartCatch/initializePresetEditor.js');
+const presetsLib = require('../.test-build/shared/smartCatch/TmcCatchPresets.js');
 
 const NOW = 1_800_000_000_000;
 const spawn = (extra = {}) => ({ name: 'X', types: [], weightKg: null, baseSpeed: null, baseHp: null, evolvesTwice: null, seenAtMs: NOW, ...extra });
@@ -52,21 +54,71 @@ test('Quick Ball fits the first 15 s and Timer Ball the last 15 s of the 90-seco
   assert.equal(score('timer_ball', s, null, null, NOW + 90_000).score, 0);
 });
 
-test('rows: smart excludes standard, hidden and empty balls; standard always present', () => {
+test('rows: Smart excludes standard, hidden and empty balls; user presets keep their order', () => {
   const s = spawn({ types: ['Ice'], weightKg: 5 });
-  const unknown = sc.buildSmartCatchRows(s, null, null, NOW);
-  assert.deepEqual(unknown.smart.map((row) => row.ballId), ['quick_ball', 'feather_ball', 'frozen_ball']);
-  assert.deepEqual(unknown.standard.map((row) => row.ballId), ['ultra_ball', 'great_ball', 'auto_catch_basic']);
+  const presets = [{ id: 'u', label: 'Ultraball', ballId: 'ultra_ball' }, { id: 'normal', label: 'Pokeball', ballId: 'auto_catch_basic' },
+    { id: 'fr', label: 'Friend', ballId: 'friend_ball' }, { id: 'raw', label: 'Mine', ballId: null }];
+  const unknown = sc.buildPanelRows(s, null, null, presets, NOW);
+  assert.deepEqual(unknown.smart.map((row) => row.key), ['quick_ball', 'feather_ball', 'frozen_ball']);
   assert.equal(unknown.smart[0].highlight, 'quick');
   assert.equal(unknown.smart[0].count, null);
+  assert.deepEqual(unknown.presets.map((row) => [row.kind, row.key]), [['preset', 'u'], ['preset', 'normal'], ['preset', 'fr'], ['preset', 'raw']]);
+  assert.deepEqual(unknown.presets.map((row) => row.highlight), [null, null, null, null], 'only Smart rows are tinted');
+  assert.deepEqual(unknown.presets.map((row) => row.canBuy), [true, true, false, false]);
+  assert.equal(unknown.presets[1].subtitle, 'Using Poké Ball • 30% catch rate');
+  assert.equal(unknown.presets[2].subtitle, 'Buddy unknown');
+  assert.ok(unknown.presets[2].isFriendBall);
+  assert.equal(unknown.presets[3].subtitle, '');
   const counts = new Map([['frozen_ball', 3], ['quick_ball', 0], ['premier_ball', 2]]);
-  const known = sc.buildSmartCatchRows(s, null, counts, NOW);
-  assert.deepEqual(known.smart.map((row) => row.ballId), ['frozen_ball'], 'balls at zero are not suggested');
-  const basic = known.standard.find((row) => row.ballId === 'auto_catch_basic');
-  assert.equal(basic.count, 2);
-  assert.equal(basic.spends, 'premier_ball');
-  assert.deepEqual(sc.buildSmartCatchRows(null, null, null, NOW).smart, []);
-  assert.deepEqual(sc.buildSmartCatchRows(spawn({ types: ['Normal'] }), null, null, NOW + 20_000).smart[0].reasons, ['Normal type']);
+  const known = sc.buildPanelRows(s, { name: 'Squirtle', level: 5, types: ['Water'] }, counts, presets, NOW);
+  assert.deepEqual(known.smart.map((row) => row.key), ['frozen_ball'], 'balls at zero are not suggested');
+  assert.deepEqual([known.presets[1].count, known.presets[1].subtitle], [2, 'Using Premier Ball • 30% catch rate']);
+  assert.equal(known.presets[2].subtitle, 'Buddy: Squirtle (Lvl 5 • Water)');
+  assert.equal(sc.buildPanelRows(s, null, new Map(), presets, NOW).presets[1].subtitle, 'No Poké Ball or Premier Ball available');
+  assert.deepEqual(sc.buildPanelRows(null, null, null, [], NOW).smart, []);
+  assert.equal(sc.buildPanelRows(spawn({ types: ['Normal'] }), null, null, [], NOW + 20_000).smart[0].subtitle, 'Normal type');
+});
+
+test('presets follow Android: defaults, ball inference, sanitizing and inventory merge', () => {
+  assert.deepEqual(presetsLib.DEFAULT_CATCH_PRESETS.map((preset) => preset.id), ['normal', 'great', 'ultra', 'timer', 'quick', 'repeat']);
+  assert.equal(presetsLib.effectiveBallId({ id: 'x', label: 'L', command: '!pokecatch', enabled: true, ballId: null }), 'auto_catch_basic');
+  assert.equal(presetsLib.effectiveBallId({ id: 'x', label: 'Net', command: '!pokecatch net ball', enabled: true, ballId: null }), 'auto_catch_basic',
+    'as Android CatchPresetBallHelper: any pokecatch command without a stored ball reads as the basic catch');
+  assert.equal(presetsLib.effectiveBallId({ id: 'x', label: 'Net', command: '!pokecatch', enabled: true, ballId: 'net_ball' }), 'net_ball');
+  assert.equal(presetsLib.effectiveBallId({ id: 'x', label: 'Great ball', command: 'say hi', enabled: true, ballId: null }), 'great_ball');
+  const clean = presetsLib.sanitizePresets([
+    { id: 'a', label: '  ', command: '!pokecatch great ball', enabled: true, ballId: null },
+    { id: 'b', label: '', command: '', enabled: true, ballId: null },
+    { id: 'c', label: 'Mine', command: ' hello ', enabled: false, ballId: 'net_ball' },
+  ]);
+  assert.deepEqual(clean.map((preset) => [preset.id, preset.label, preset.command, preset.ballId]),
+    [['a', 'Preset 1', '!pokecatch great ball', 'great_ball'], ['c', 'Mine', 'hello', 'net_ball']], 'blank rows are dropped');
+  for (const bad of [null, [{ id: '../x', label: 'a', command: 'b', enabled: true }], [{ id: 'a', label: 'a', command: 'b\nc', enabled: true }],
+    [{ id: 'a', label: 'a', command: 'b', enabled: 'yes' }], [{ id: 'a', label: 'a', command: 'b', enabled: true }, { id: 'a', label: 'b', command: 'c', enabled: true }],
+    Array.from({ length: 51 }, (_, index) => ({ id: `p${index}`, label: 'a', command: 'b', enabled: true }))]) {
+    assert.throws(() => presetsLib.sanitizePresets(bad), /preset/i);
+  }
+  const balls = [{ ballId: 'poke_ball', name: 'Poké Ball', count: 4 }, { ballId: 'luxury_ball', name: 'Luxury Ball', count: 0 }, { ballId: 'net_ball', name: 'Net Ball', count: 5 },
+    { ballId: 'heavy_ball', name: 'Heavy Ball', count: 3 }, { ballId: 'dusk_ball', name: 'Dusk Ball', count: 2 }];
+  const editor = presetsLib.editorPresets(presetsLib.DEFAULT_CATCH_PRESETS, balls);
+  const added = editor.slice(presetsLib.DEFAULT_CATCH_PRESETS.length);
+  assert.deepEqual(added.map((preset) => [preset.ballId, preset.enabled]), [['dusk_ball', true], ['luxury_ball', false]],
+    'missing balls are added, enabled when owned; Poké Ball is the basic catch; context balls stay out of the editor');
+  const restored = presetsLib.restoredPresets(balls);
+  assert.ok(restored.some((preset) => preset.ballId === 'auto_catch_basic'));
+  assert.ok(!restored.some((preset) => preset.ballId === 'heavy_ball'));
+  assert.ok(presetsLib.presetMatchesSearch(restored[0], restored[0].ballId));
+  assert.ok(!presetsLib.presetMatchesSearch(restored[0], 'zzz'));
+  assert.deepEqual(presetsLib.newEmptyPreset(5, 2), { id: 'custom_5_2', label: '', command: '', enabled: false, ballId: null });
+});
+
+test('the editor reorders the full list and refuses to while searching', () => {
+  const list = ['a', 'b', 'c'].map((id) => ({ id }));
+  assert.deepEqual(movePreset(list, 0, 2, false).map((preset) => preset.id), ['b', 'c', 'a']);
+  assert.deepEqual(movePreset(list, 2, 0, false).map((preset) => preset.id), ['c', 'a', 'b']);
+  assert.deepEqual(movePreset(list, 0, 2, true).map((preset) => preset.id), ['a', 'b', 'c']);
+  assert.deepEqual(movePreset(list, 0, 3, false).map((preset) => preset.id), ['a', 'b', 'c']);
+  assert.deepEqual(movePreset(list, -1, 0, false).map((preset) => preset.id), ['a', 'b', 'c']);
 });
 
 test('chat parsers follow Android', () => {
@@ -176,16 +228,33 @@ test('the service reads only PCG bot messages and keeps a spawn for 90 seconds',
   assert.equal((await service.getState('A')).spawn, null);
   assert.equal(reads, 0, 'the inventory is never read on its own');
   assert.deepEqual(await service.registerInventory('A'), { status: 'ok' });
-  assert.equal(service.commandFor('net_ball'), '!pokecatch net ball');
-  assert.equal(service.commandFor('auto_catch_basic'), '!pokecatch');
-  assert.equal(service.commandFor('../etc'), null);
+  assert.deepEqual(await service.throwFor({ profileId: 'A', kind: 'smart', key: 'net_ball' }), { command: '!pokecatch net ball', ballId: 'net_ball' });
+  assert.equal(await service.throwFor({ profileId: 'A', kind: 'smart', key: '../etc' }), null);
+  assert.deepEqual(await service.throwFor({ profileId: 'A', kind: 'preset', key: 'normal' }), { command: '!pokecatch', ballId: 'auto_catch_basic' },
+    'a profile without saved presets uses the defaults');
+  const basicRow = async () => (await service.getState('A')).presets.find((row) => row.key === 'normal');
   await service.noteThrown('A', 'auto_catch_basic');
-  const basic = (await service.getState('A')).standard.find((row) => row.ballId === 'auto_catch_basic');
-  assert.deepEqual([basic.count, basic.spends], [1, 'premier_ball'], 'the basic catch spent a Premier Ball');
+  assert.deepEqual([(await basicRow()).count, (await basicRow()).subtitle], [1, 'Using Premier Ball • 30% catch rate'], 'the basic catch spent a Premier Ball');
   await service.noteBought('A', 'poke_ball', 5);
-  const afterBuy = (await service.getState('A')).standard.find((row) => row.ballId === 'auto_catch_basic');
-  assert.deepEqual([afterBuy.count, afterBuy.spends, afterBuy.canBuy], [5, 'poke_ball', true], 'bought Poké Balls are spent first again');
-  assert.ok(changes >= 5);
+  assert.deepEqual([(await basicRow()).count, (await basicRow()).subtitle, (await basicRow()).canBuy], [5, 'Using Poké Ball • 30% catch rate', true],
+    'bought Poké Balls are spent first again');
+  await service.noteThrown('A', null);
+  const editor = await service.getPresetEditor('A');
+  assert.ok(editor.presets.some((preset) => preset.id === 'auto_premier_ball'), 'the editor adds registered balls');
+  await service.savePresets('A', [{ id: 'mine', label: 'Mine', command: '!pokecatch dusk ball', enabled: true, ballId: null },
+    { id: 'off', label: 'Off', command: '!pokecatch great ball', enabled: false, ballId: null }]);
+  const saved = await service.getState('A');
+  assert.deepEqual([saved.presets.map((row) => [row.key, row.ballId]), saved.hasSavedPresets], [[['mine', 'dusk_ball']], true], 'only enabled presets show');
+  assert.deepEqual(await service.throwFor({ profileId: 'A', kind: 'preset', key: 'mine' }), { command: '!pokecatch dusk ball', ballId: 'dusk_ball' });
+  assert.equal(await service.throwFor({ profileId: 'A', kind: 'preset', key: 'off' }), null, 'a disabled preset is not thrown');
+  assert.equal(await service.throwFor({ profileId: 'A', kind: 'preset', key: 'normal' }), null, 'a removed preset is not thrown');
+  await assert.rejects(service.savePresets('A', [{ id: 'x', label: 'a', command: 'b\nc', enabled: true }]), /preset/i);
+  await service.savePresets('A', []);
+  assert.deepEqual([(await service.getState('A')).presets, (await service.getState('A')).hasSavedPresets], [[], false]);
+  const restored = await service.restorePresets('A');
+  assert.ok(restored.presets.length > 6);
+  assert.ok((await service.getState('A')).hasSavedPresets);
+  assert.ok(changes >= 8);
 });
 
 test('purchases follow Android: Poké, Great and Ultra only, bounded quantity', () => {
@@ -225,11 +294,10 @@ test('the inventory read requires two identical answers and reports a missing PC
 });
 
 test('panel text', () => {
-  const base = { profileId: 'A', inventoryRegisteredAtMs: null, buddy: null, smart: [], standard: [], nowMs: NOW };
+  const base = { profileId: 'A', inventoryRegisteredAtMs: null, buddy: null, smart: [], presets: [], hasSavedPresets: true, nowMs: NOW };
   assert.equal(describeSpawn({ ...base, spawn: null }), 'No active spawn');
   assert.equal(describeSpawn({ ...base, spawn: { name: 'Lapras', types: ['Water', 'Ice'], known: true, seenAtMs: NOW, endsAtMs: NOW + 89_001 } }), 'Lapras · Water/Ice · 90s');
   assert.equal(describeSpawn({ ...base, spawn: { name: 'Foo', types: [], known: false, seenAtMs: NOW, endsAtMs: NOW } }), 'Foo · not in the Pokémon list · 0s');
-  assert.equal(describeCount({ count: null }), '–');
-  assert.equal(describeCount({ count: 2, spends: 'premier_ball' }), '×2 Premier');
-  assert.equal(describeCount({ count: 7 }), '×7');
+  assert.equal(describeCount({ count: null }), '-');
+  assert.equal(describeCount({ count: 7 }), '7');
 });
