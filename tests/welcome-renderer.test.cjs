@@ -14,7 +14,7 @@ test('a failed startup modal attempt makes no automatic retry loop and restores 
   context.after(() => { delete globalThis.window; delete globalThis.document; });
   let attempts = 0, changed = 0;
   eventWindow.addEventListener(TMC_LOCAL_DIALOG_CHANGED_EVENT, () => changed++);
-  const snapshot = { sequence: 1, installedVersion: '1.0.0', automaticChecks: false, availableVersion: null, downloadUrl: null,
+  const snapshot = { sequence: 1, installedVersion: '1.0.0', updateChecks: 'manual', availableVersion: null, downloadUrl: null,
     checkState: 'never', lastAttempt: null, startup: 'first' };
   const api = { welcome: { start: async () => snapshot, onChanged: () => () => {}, getState: async () => snapshot },
     pcg: { hideView: async () => { attempts++; throw new Error('Native view unavailable'); } }, player: { occlude: async () => {} } };
@@ -34,7 +34,7 @@ test('a release found while the app runs opens the page once focus leaves the me
   globalThis.Element = Object;
   globalThis.document = Object.assign(new EventTarget(), { querySelector: (selector) => elements.get(selector) || null, activeElement: messageField });
   context.after(() => { delete globalThis.window; delete globalThis.document; delete globalThis.Element; });
-  const base = { installedVersion: '1.0.0', automaticChecks: true, checkState: 'checked', lastAttempt: 1 };
+  const base = { installedVersion: '1.0.0', updateChecks: 'automatic', checkState: 'checked', lastAttempt: 1 };
   let announce;
   const latest = { ...base, sequence: 3, availableVersion: '2.0.0', downloadUrl: 'https://example.test', startup: null };
   const api = { welcome: { start: async () => ({ ...base, sequence: 1, availableVersion: null, downloadUrl: null, startup: null }),

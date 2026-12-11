@@ -6,15 +6,22 @@ import { MakerRpm } from '@electron-forge/maker-rpm';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
+import { buildFlavor } from './build/buildIdentity.mjs';
+
+// `dev` is the separate development app (own name and profile); see build/buildIdentity.mjs.
+const dev = buildFlavor() === 'dev';
 
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
-    executableName: 'TMC-desktop',
-    win32metadata: { ProductName: 'TMC desktop (installata)', FileDescription: 'TMC desktop chat client' },
+    executableName: dev ? 'TMC-desktop-dev' : 'TMC-desktop',
+    win32metadata: dev
+      ? { ProductName: 'TMC desktop Dev', FileDescription: 'TMC desktop development build' }
+      : { ProductName: 'TMC desktop (installata)', FileDescription: 'TMC desktop chat client' },
   },
   rebuildConfig: {},
-  makers: [
+  // The dev app has no installer: an installer of the same package would replace the published app.
+  makers: dev ? [] : [
     new MakerSquirrel({ title: 'TMC desktop', setupExe: 'TMC-desktop-Setup.exe' }),
     new MakerZIP({}, ['darwin']),
     new MakerRpm({}),

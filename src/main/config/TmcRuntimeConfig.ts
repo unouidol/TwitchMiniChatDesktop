@@ -1,5 +1,6 @@
 import { readLocalPropertiesFromProjectRoot } from './LocalPropertiesReader';
 import { app } from 'electron';
+import { TMC_BUILD, reportedVersion } from './TmcBuildIdentity';
 
 /**
  * Runtime configuration used by the Electron main process.
@@ -159,10 +160,10 @@ export const TMC_RUNTIME_CONFIG: TmcRuntimeConfig = {
     readConfigValue('TMC_DESKTOP_CLIENT_ID', ['TMC_DESKTOP_CLIENT_ID']) ||
     'tmc-desktop-electron',
 
-  desktopClientVersion: app.getVersion(),
+  desktopClientVersion: reportedVersion(TMC_BUILD, app.getVersion()),
 
-  desktopFlavor:
-    readConfigValue('TMC_DESKTOP_FLAVOR', ['TMC_DESKTOP_FLAVOR']) || 'dev',
+  // From the build, not from local.properties: the broker hears what the app is.
+  desktopFlavor: TMC_BUILD.flavor,
 
   historySecretKey: readConfigValue('TMC_HISTORY_SECRET_KEY', [
     'TMC_HISTORY_SECRET_KEY',

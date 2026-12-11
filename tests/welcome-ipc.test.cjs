@@ -22,7 +22,7 @@ test('welcome bridge rejects foreign frames before storage or release checks', a
   }
   assert.deepEqual(await fs.readdir(root), []);
   const initial = await handlers.get(ipc.WELCOME_START)({ sender, senderFrame: frame });
-  assert.equal(initial.startup, 'first'); assert.equal(initial.automaticChecks, false); assert.equal(initial.lastAttempt, null);
+  assert.equal(initial.startup, 'first'); assert.equal(initial.updateChecks, 'manual'); assert.equal(initial.lastAttempt, null);
 });
 
 
@@ -40,14 +40,14 @@ test('packaged stable startup checks once through the real welcome IPC compositi
   registerWelcomeIpcHandlers();
   const event = { sender, senderFrame: frame };
   const initial = await handlers.get(ipc.WELCOME_START)(event);
-  assert.equal(initial.automaticChecks, true); assert.equal(initial.startup, 'first');
+  assert.equal(initial.updateChecks, 'automatic'); assert.equal(initial.startup, 'first');
   await requested;
   const checked = await handlers.get(ipc.WELCOME_CHECK)(event);
   assert.equal(checked.checkState, 'unpublished'); assert.equal(fetched, 1);
   assert.equal(JSON.parse(await fs.readFile(path.join(root, 'welcome.json'), 'utf8')).lastAttempt, checked.lastAttempt);
   const next = await handlers.get(ipc.WELCOME_START)(event);
   assert.equal(next.lastAttempt, checked.lastAttempt); assert.equal(fetched, 1);
-  assert.equal(next.startup, null); assert.equal(next.automaticChecks, true);
+  assert.equal(next.startup, null); assert.equal(next.updateChecks, 'automatic');
 });
 
 test('packaged RC keeps automatic metadata checks disabled', async (context) => {
@@ -57,5 +57,5 @@ test('packaged RC keeps automatic metadata checks disabled', async (context) => 
   context.mock.method(globalThis, 'fetch', async () => assert.fail('RC startup must not request release metadata'));
   registerWelcomeIpcHandlers();
   const initial = await handlers.get(ipc.WELCOME_START)({ sender, senderFrame: frame });
-  assert.equal(initial.automaticChecks, false); assert.equal(initial.lastAttempt, null);
+  assert.equal(initial.updateChecks, 'manual'); assert.equal(initial.lastAttempt, null);
 });

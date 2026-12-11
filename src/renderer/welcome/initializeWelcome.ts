@@ -26,6 +26,7 @@ export function initializeWelcome(tmc: TmcRendererPreloadApi): { dispose: () => 
     trigger.dataset.ready = 'true';
     version.textContent = `Installed version: ${value.installedVersion}`;
     check.disabled = value.checkState === 'checking';
+    check.hidden = value.updateChecks === 'off';
     download.hidden = !value.downloadUrl;
     notice.hidden = !value.availableVersion;
     notice.textContent = value.availableVersion ? `TMC desktop ${value.availableVersion} is available. Download it below; nothing installs automatically.` : '';
@@ -34,7 +35,9 @@ export function initializeWelcome(tmc: TmcRendererPreloadApi): { dispose: () => 
       : value.checkState === 'failed' ? 'Could not check for updates. You can try again later.'
       : value.checkState === 'unpublished' ? 'No public stable Windows release is available yet.'
       : value.checkState === 'checked' ? 'No newer Windows version was found at the last check.'
-      : value.automaticChecks ? 'Updates are checked in the background, at most once an hour.' : 'Automatic checks are off in development builds. You can check manually.';
+      : value.updateChecks === 'automatic' ? 'Updates are checked in the background, at most once an hour.'
+      : value.updateChecks === 'off' ? 'TMC desktop Dev does not check for updates: a published release installs as the separate TMC desktop app.'
+      : 'Automatic checks are off in development builds. You can check manually.';
   };
   const open = async (): Promise<void> => {
     if (opening || isLocalDialogVisible() || lifetime.signal.aborted) return;
