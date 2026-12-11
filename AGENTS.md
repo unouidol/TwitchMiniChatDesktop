@@ -82,6 +82,80 @@ These instructions apply to the entire Electron/TypeScript repository.
   draft after review in the `release` environment). Do not build release assets
   locally or upload them by hand; see `docs/windows-local-package.md`.
 
+## Evidence and method
+
+These rules come from the Android repository's `AGENTS.md` (`unouidol/TwitchMiniChat`,
+`main-v5` at `f113c9b`), where each one was written after a concrete failure.
+They apply here unchanged unless a sentence says otherwise.
+
+- **Every claim states its provenance.** Say whether something was executed or
+  reasoned about statically, and never let the two read alike. "Verified" comes
+  with the counts that support it: tests run and failed, warnings by severity.
+- **A verification holds at the moment it was made.** A rebase, a commit from
+  another session, a merged pull request or an edit to the working tree between
+  the check and the act it authorizes voids it. Re-run it immediately before
+  that act instead of citing the earlier run.
+- **Address a CI run by the exact SHA of the head, never by branch.** Read the head
+  with `git rev-parse HEAD`, ask for `gh run list --commit <sha>`, and check that
+  the SHA in the answer is the one asked about. A branch query can return the
+  previous head's green run. Merge pinned to that head (`--match-head-commit`).
+- **A missing value is asked for, never guessed.** An unresolved placeholder, a
+  reference to something that does not exist, or a figure nobody measured stops
+  the work until the maintainer answers. An invented value reads exactly like a
+  measurement.
+- **A delete never shares a command with the read that justifies it.** Check the
+  read's result as a step of its own, then delete.
+- **An interrupted verification step is open until it is rerun.** A run killed,
+  timed out or aborted verified nothing; track it and rerun it before relying on it.
+- **Before adding diagnostic instrumentation, name the recorded value that
+  separates the healthy case from the faulty one.** If no recorded field can, the
+  instrument is not ready.
+- **Never read a file that holds secrets in full.** Extract only the line the task
+  needs (for example one key from `local.properties`), so that no token or
+  password reaches a transcript, a log or a summary.
+- **Port from Android, do not extend it.** When a feature is ported from the
+  Android app, anything Android does not do (an extra line of status, a history, a
+  different default) is asked for before it is added (maintainer's ruling,
+  2026-12-11). Differences the maintainer asked for are written next to the code
+  with their reason.
+- **Never screenshot the accounts list of the installed app.** It holds accounts
+  that must not be made public (maintainer's ruling for both apps, 2026-11-14). Take
+  such a screenshot only from TMC desktop Dev (own profile, see
+  `docs/windows-local-package.md`) signed in with test accounts.
+
+### Tool behavior already diagnosed
+
+Observed in the Android repository (see its `AGENTS.md` for the occasions); they are
+properties of git and `gh`, not of a machine.
+
+- `gh pr merge --delete-branch` deletes the **local** branch too, not only the remote
+  one. Do whatever depends on the local branch before the merge.
+- `git diff --quiet <a> <b> -- <path>` exits 0 ("identical") when the path exists at
+  neither commit. Compare blobs instead: `git rev-parse -q --verify <rev>:<path>` on
+  both sides must print the same object name.
+- With a ruleset that requires branches to be up to date
+  (`strict_required_status_checks_policy`), the second of two pull requests is
+  refused after the first merges, although its own run passed. `gh pr update-branch
+  <n>` makes a new head; wait for CI on that exact head, then merge pinned to it.
+
+## Releases and the test machine
+
+`RELEASE-STATE.md` is the source of truth for positions git cannot answer: what is
+published, what waits on a branch and behind which condition, and what the
+maintainer's machine runs. What is merged but unreleased is read from the log
+(`git log --first-parent v<latest tag>..main`), not copied into the file. Edit the
+file only when one of its positions changes, and record the machine's build from
+the machine, not from intent.
+
+Every release has a manual test plan, `docs/releases/<version>-manual-plan.md`,
+written before the release build and executed by the maintainer on the draft
+release's own assets: install over the published version and confirm the update
+keeps profiles and accounts, then one numbered step per change with its expected
+observable result. Record each step's outcome in the plan. A step not executed
+stays open, and the draft is not published while one is open unless the
+maintainer says so. Never rebuild between that test and publication: the
+published assets are the tested ones.
+
 ## Language
 
 - Code, comments, identifiers, user-visible text, commit messages, PR titles and
@@ -146,6 +220,9 @@ when a check is removed, the rule becomes advisory and must say so.
 | PCG panels kept one per account, none leaked | `tests/e2e/memory.mjs` in the Windows E2E job |
 | Chat rows bounded | `tests/e2e/chat-cap.mjs` and `tests/chat-search.test.cjs` |
 | Release only from a reviewed draft of a `main` commit | `publish-release.yml` gate and checks |
+| Merge into `main` only with CI green on an up-to-date head | repository ruleset on `main` (once the maintainer creates it) |
+| Manual test plan executed before publishing | review only |
+| Evidence and method rules | review only |
 | Tokens never reach the renderer, logs or fixtures | review only (no automated check) |
 | Language, comments, documentation accuracy | review only |
 
