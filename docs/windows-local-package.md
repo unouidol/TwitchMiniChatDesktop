@@ -22,8 +22,13 @@ approves each publication.
 **Test build** (`.github/workflows/test-build.yml`, manual dispatch on any
 branch) packages one commit as a portable folder in a 7-day workflow artifact,
 for a manual test before merge. It is not a release: no installer, tag or draft.
-It keeps the `package.json` version and therefore shares the installed app's
-profile; close the installed app before starting it.
+It builds the dev app (`TMC_BUILD_FLAVOR=dev`, see `build/buildIdentity.mjs`):
+`TMC-desktop-dev.exe`, named "TMC desktop Dev", with its own profile folder
+`%APPDATA%\twitchminichatdesktop-dev`, so it runs beside the installed app without
+touching its accounts, PCG storage or settings. It reports version `<version>-dev`,
+shows its commit in the window title and never checks for updates, like Android's
+dev flavor. The dev flavor has no installer: an installer of the same package
+would replace the published app.
 The local procedure below remains for diagnosis and local candidates.
 Use Node 24.22.3 and bundled npm 11.19.1 on Windows x64.
 

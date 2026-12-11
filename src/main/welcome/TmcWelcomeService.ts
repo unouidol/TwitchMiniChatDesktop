@@ -1,6 +1,6 @@
 import { JsonFileStore } from '../storage/JsonFileStore';
 import { fetchDesktopRelease, isNewerRelease, stableVersion, type DesktopRelease } from './TmcReleaseClient';
-import type { TmcWelcomeSnapshot, TmcWelcomeReason } from '../../shared/app/TmcWelcome';
+import type { TmcUpdateChecks, TmcWelcomeSnapshot, TmcWelcomeReason } from '../../shared/app/TmcWelcome';
 
 type WelcomeState = { seenVersion: string | null; noticedVersion: string | null; release: DesktopRelease | null; lastAttempt: number | null };
 const empty: WelcomeState = { seenVersion: null, noticedVersion: null, release: null, lastAttempt: null };
@@ -32,7 +32,7 @@ export class TmcWelcomeService {
   private stopTimer: (() => void) | null = null;
   private readonly lifetime = new AbortController();
   constructor(private readonly store: JsonFileStore<unknown>, private readonly version: string,
-    private readonly automaticChecks: boolean, private readonly changed: (value: TmcWelcomeSnapshot) => void,
+    private readonly updateChecks: TmcUpdateChecks, private readonly changed: (value: TmcWelcomeSnapshot) => void,
     private readonly fetchRelease: (signal?: AbortSignal) => Promise<DesktopRelease | null> = (signal) => fetchDesktopRelease(fetch, signal), private readonly now = Date.now,
     private readonly timer: TmcWelcomeTimer = intervalTimer) {}
 
@@ -60,13 +60,13 @@ export class TmcWelcomeService {
   private snapshot(startup: TmcWelcomeReason = null): TmcWelcomeSnapshot {
     const release = this.state.release;
     const available = release && isNewerRelease(release.version, this.version) ? release : null;
-    return { sequence: ++this.sequence, installedVersion: this.version, automaticChecks: this.automaticChecks, availableVersion: available?.version || null,
+    return { sequence: ++this.sequence, installedVersion: this.version, updateChecks: this.updateChecks, availableVersion: available?.version || null,
       downloadUrl: available?.downloadUrl || null, lastAttempt: this.state.lastAttempt, checkState: this.checkState, startup };
   }
   async start(): Promise<TmcWelcomeSnapshot> {
     await this.initialize();
     const value = this.snapshot(this.startup); this.startup = null;
-    if (this.automaticChecks) {
+    if (this.updateChecks === 'automatic') {
       this.checkIfDue();
       // An app left open still learns about a release within about an hour.
       if (!this.stopTimer && !this.stopped) this.stopTimer = this.timer(() => this.checkIfDue(), DUE_POLL_MS);
@@ -82,7 +82,7 @@ export class TmcWelcomeService {
     if (this.checking) return this.checking;
     const operation = (async () => {
       await this.initialize();
-      if (this.stopped) return this.snapshot();
+      if (this.stopped || this.updateChecks === 'off') return this.snapshot();
       if (this.state.lastAttempt !== null && this.now() >= this.state.lastAttempt && this.now() - this.state.lastAttempt < 60000) return this.snapshot();
       const next = { ...this.state, lastAttempt: this.now() };
       await this.store.write(next); this.state = next;

@@ -36,10 +36,10 @@ test('anonymous transport distinguishes unpublished, rate limits, malformed and 
 });
 test('welcome is claimed once; hourly checks and offline failures retain known updates', async (context) => {
   const disk = await store(context); let now = 100000000; let calls = 0;
-  const service = new TmcWelcomeService(disk.value, '1.0.0', true, () => {}, async () => { calls++; return release; }, () => now);
+  const service = new TmcWelcomeService(disk.value, '1.0.0', 'automatic', () => {}, async () => { calls++; return release; }, () => now);
   assert.equal((await service.start()).startup, 'first'); await service.check(); assert.equal(calls, 1);
   assert.equal((await service.start()).startup, null); assert.equal((await service.getState()).availableVersion, '2.0.0'); service.dispose();
-  const restart = new TmcWelcomeService(disk.value, '1.0.0', true, () => {}, async () => { calls++; throw new Error('offline'); }, () => now);
+  const restart = new TmcWelcomeService(disk.value, '1.0.0', 'automatic', () => {}, async () => { calls++; throw new Error('offline'); }, () => now);
   // The first session's check already announced 2.0.0, so this start does not repeat it.
   assert.equal((await restart.start()).startup, null); assert.equal(calls, 1);
   now += 3600000; await restart.check(); assert.equal(calls, 2);
@@ -48,7 +48,7 @@ test('welcome is claimed once; hourly checks and offline failures retain known u
 });
 test('dev startup never checks automatically; concurrent manual requests share transport', async (context) => {
   const disk = await store(context); let calls = 0, finish;
-  const service = new TmcWelcomeService(disk.value, '1.1.0-dev.18', false, () => {}, async () => { calls++; return new Promise((resolve) => { finish = resolve; }); });
+  const service = new TmcWelcomeService(disk.value, '1.1.0-dev.18', 'manual', () => {}, async () => { calls++; return new Promise((resolve) => { finish = resolve; }); });
   await service.start(); assert.equal(calls, 0);
   const first = service.check(); const second = service.check(); assert.equal(first, second);
   while (!finish) await new Promise(setImmediate);
@@ -56,13 +56,13 @@ test('dev startup never checks automatically; concurrent manual requests share t
 });
 test('unreadable preferences are preserved without request or overwrite', async (context) => {
   const disk = await store(context); await fs.writeFile(disk.file, '{broken'); let calls = 0;
-  const service = new TmcWelcomeService(disk.value, '1.0.0', true, () => {}, async () => { calls++; return release; });
+  const service = new TmcWelcomeService(disk.value, '1.0.0', 'automatic', () => {}, async () => { calls++; return release; });
   await assert.rejects(service.start()); await assert.rejects(service.check());
   assert.equal(await fs.readFile(disk.file, 'utf8'), '{broken'); assert.equal(calls, 0); service.dispose();
 });
 test('dispose aborts pending work and rejects publication of its completion', async (context) => {
   const disk = await store(context); let finish, seenSignal; const events = [];
-  const service = new TmcWelcomeService(disk.value, '1.0.0', false, (value) => events.push(value), async (signal) => {
+  const service = new TmcWelcomeService(disk.value, '1.0.0', 'manual', (value) => events.push(value), async (signal) => {
     seenSignal = signal; return new Promise((resolve) => { finish = resolve; });
   });
   await service.start(); const pending = service.check(); while (!finish) await new Promise(setImmediate);
@@ -81,7 +81,7 @@ test('a running app checks once an hour and announces a newly found release once
   const disk = await store(context); let now = 100000000; let calls = 0; let tick = null; let stopped = 0; let next = null;
   const announced = [];
   const timer = (callback, interval) => { assert.equal(interval, 300000); tick = callback; return () => { stopped++; }; };
-  const service = new TmcWelcomeService(disk.value, '1.0.0', true, (value) => { if (value.startup) announced.push(value); },
+  const service = new TmcWelcomeService(disk.value, '1.0.0', 'automatic', (value) => { if (value.startup) announced.push(value); },
     async () => { calls++; return next; }, () => now, timer);
   const settle = async () => { for (let index = 0; index < 50; index++) await new Promise((resolve) => setTimeout(resolve, 1)); };
   assert.equal((await service.start()).startup, 'first');
@@ -96,7 +96,19 @@ test('a running app checks once an hour and announces a newly found release once
   assert.equal(calls, 3);
   assert.equal(announced.length, 1, 'the same release is announced once');
   service.dispose(); assert.equal(stopped, 1);
-  const restart = new TmcWelcomeService(disk.value, '1.0.0', false, () => {}, async () => release, () => now, timer);
+  const restart = new TmcWelcomeService(disk.value, '1.0.0', 'manual', () => {}, async () => release, () => now, timer);
   assert.equal((await restart.start()).startup, null, 'an announced release is not shown again at the next start');
   restart.dispose();
+});
+
+test('the dev app never checks for updates, like Android dev', async (context) => {
+  const disk = await store(context);
+  let calls = 0; let timers = 0;
+  const service = new TmcWelcomeService(disk.value, '1.1.3-dev', 'off', () => {}, async () => { calls++; return release; }, Date.now,
+    () => { timers++; return () => {}; });
+  const started = await service.start();
+  assert.deepEqual([started.updateChecks, started.availableVersion, started.startup], ['off', null, 'first']);
+  const checked = await service.check();
+  assert.deepEqual([calls, timers, checked.checkState, checked.lastAttempt], [0, 0, 'never', null], 'no request, no timer, nothing recorded');
+  service.dispose();
 });

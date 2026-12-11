@@ -4,6 +4,10 @@ import { createMainWindow } from './main/windows/createMainWindow';
 import { registerIpcHandlers } from './main/ipc/registerIpcHandlers';
 import { TMC_RUNTIME_CONFIG } from './main/config/TmcRuntimeConfig';
 import { registerPlayerShutdown } from './main/player/registerPlayerShutdown';
+import { TMC_BUILD, applyBuildIdentity } from './main/config/TmcBuildIdentity';
+
+// Before anything reads `userData`: the dev app keeps its own profile.
+applyBuildIdentity(TMC_BUILD, app);
 
 /*
  * Handles creating/removing shortcuts on Windows when installing/uninstalling.

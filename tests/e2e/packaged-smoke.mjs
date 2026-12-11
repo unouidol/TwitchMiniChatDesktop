@@ -132,7 +132,7 @@ async function launch() {
   assert.deepEqual(state.accounts.accounts, []); assert.equal(state.accounts.activeProfileId, null);
   assert.equal(state.styles, 'flex'); assert.equal(state.player.state, 'closed');
   assert.equal(state.welcome.installedVersion, metadata.version);
-  assert.equal(state.welcome.automaticChecks, stableBuild);
+  assert.equal(state.welcome.updateChecks, stableBuild ? 'automatic' : 'manual');
   assert.equal(state.welcome.lastAttempt, recentCheck);
   assert.equal(state.welcome.checkState, 'never', 'Packaged smoke must not request live release metadata');
   await browser.waitUntil(async () => (await browser.$('#chatList').getText()).includes('Use Login to sign in'));
