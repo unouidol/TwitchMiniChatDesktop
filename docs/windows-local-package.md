@@ -19,6 +19,11 @@ that the uploaded assets match `SHA256SUMS.txt`, then verifies that the tag and
 "latest" point to the built commit. The agent session cannot publish releases or
 create environments itself; the maintainer creates the environment once and
 approves each publication.
+**Test build** (`.github/workflows/test-build.yml`, manual dispatch on any
+branch) packages one commit as a portable folder in a 7-day workflow artifact,
+for a manual test before merge. It is not a release: no installer, tag or draft.
+It keeps the `package.json` version and therefore shares the installed app's
+profile; close the installed app before starting it.
 The local procedure below remains for diagnosis and local candidates.
 Use Node 24.22.3 and bundled npm 11.19.1 on Windows x64.
 
