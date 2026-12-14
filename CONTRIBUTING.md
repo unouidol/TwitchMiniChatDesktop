@@ -248,8 +248,12 @@ The baseline workflow passed on [draft PR #1](https://github.com/unouidol/Twitch
 for head `ca9c0f22c9335a901fcae5759550f307eae50f81`. This does not verify
 later changes. The first Electron E2E hosted run is described below; it failed,
 and must not be counted as a passing scenario.
-After a successful hosted run, the maintainer may separately configure required
-checks. Defining a workflow does not configure branch protection.
+Defining a workflow does not configure branch protection: on `main` that is done by
+the repository ruleset `main: CI required, branch up to date` (id `29460299`,
+created by the maintainer 2026-12-14, read back through the API the same day). It requires `Windows quality checks` and
+`Windows Electron account-removal E2E` from GitHub Actions on a head that is up to
+date with `main`, and blocks deleting `main` and force-pushing to it. No bypass
+actors.
 
 ## Product requirements and runtime evidence
 
@@ -723,7 +727,10 @@ delegation in [AGENTS.md](AGENTS.md#git-ownership-and-repository-maintenance).
 Use a lightweight branch/PR workflow rather than adding permanent branches for
 each development stage. `main` is the currently documented integration branch;
 verify the actual remote target and existing PR dependencies before publishing.
-This policy does not assert that remote branch protections are configured.
+`main` is protected by the ruleset described under the quality checks above: a pull
+request merges only when both required checks passed on a head that contains the
+current `main`. After another merge, update the branch, wait for CI on the new exact
+head, then merge pinned to it.
 
 1. Inspect local changes, staged content, upstream divergence and relevant PRs.
    Fetch remote refs when needed; do not blindly pull into a dirty working tree.
