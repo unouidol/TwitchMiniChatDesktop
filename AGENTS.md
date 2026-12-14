@@ -118,10 +118,15 @@ They apply here unchanged unless a sentence says otherwise.
   different default) is asked for before it is added (maintainer's ruling,
   2026-12-11). Differences the maintainer asked for are written next to the code
   with their reason.
-- **Never screenshot the accounts list of the installed app.** It holds accounts
-  that must not be made public (maintainer's ruling for both apps, 2026-11-14). Take
-  such a screenshot only from TMC desktop Dev (own profile, see
-  `docs/windows-local-package.md`) signed in with test accounts.
+- **No separate dev app on the desktop.** Unlike Android, development and manual
+  tests run on the stable app, so a manual test exercises the same build, commit and
+  profile that ships (maintainer's ruling, 2026-12-14; a dev flavor was built in
+  PR #63 and closed unmerged for this reason). Test builds share the installed app's
+  profile: close the installed app before starting one.
+- **Never screenshot the accounts list without asking.** It holds accounts that must
+  not be made public (maintainer's ruling for both apps, 2026-11-14). Android takes
+  such screenshots only from its dev app; the desktop has none, so ask the
+  maintainer each time.
 
 ### Tool behavior already diagnosed
 

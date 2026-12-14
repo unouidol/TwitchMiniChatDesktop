@@ -23,10 +23,9 @@ established.
 | --- | --- | --- | --- |
 | #60 (draft) Smart Catch | `codex/smart-catch` | the maintainer's manual test of the final commit's test build; then explicit merge authorization | PR state read 2026-12-11 |
 | #62 (draft) process parity with Android | `codex/process-parity` | the maintainer's review; then explicit merge authorization | PR state read 2026-12-11 |
-| #63 (draft) TMC desktop Dev | `codex/dev-app` | the maintainer's manual test of the dev test build beside the installed app; then explicit merge authorization | PR state read 2026-12-11 |
 
 ## Maintainer's machine
 
 | Machine | Build | How established |
 | --- | --- | --- |
-| Maintainer's Windows PC | not recorded yet | to be read from the machine. Test builds keep the `package.json` version (1.1.3 today), so the version alone cannot tell a test build from the published one: record the commit too |
+| Maintainer's Windows PC | not recorded yet | to be read from the machine. Test builds are the stable app and keep the `package.json` version (1.1.3 today), so the version alone cannot tell a test build from the published one: record the commit too |
