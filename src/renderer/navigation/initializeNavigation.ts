@@ -51,7 +51,8 @@ export function initializeNavigation(tmc: TmcRendererPreloadApi, chat: TmcSwitch
   const status = document.querySelector<HTMLElement>('[data-tmc-shortcuts-status]');
   const switcherOpen = document.querySelector<HTMLButtonElement>('[data-tmc-channel-switcher-open]');
   const switcherList = document.querySelector<HTMLElement>('[data-tmc-channel-switcher-list]');
-  if (!nav || !accountSelect || !accountLabel || !channelLabel || !list || !reset || !status || !switcherOpen || !switcherList) {
+  const accountReminder = document.querySelector<HTMLElement>('[data-tmc-chat-account-reminder]');
+  if (!nav || !accountSelect || !accountLabel || !accountReminder || !channelLabel || !list || !reset || !status || !switcherOpen || !switcherList) {
     throw new Error('Navigation markup is incomplete.');
   }
   const buttons = new Map<TmcNavigationAction, HTMLButtonElement>();
@@ -92,6 +93,10 @@ export function initializeNavigation(tmc: TmcRendererPreloadApi, chat: TmcSwitch
     const accountCount = accounts().length;
     const accountsUsable = !accountSelect.disabled && accountCount > 1;
     accountLabel.textContent = accountSelect.selectedOptions[0]?.textContent?.trim() || 'Account';
+    // Shown right above the chat, so the account in use is visible while stepping with the arrows.
+    const username = accountSelect.selectedOptions[0]?.dataset.username;
+    accountReminder.hidden = !username;
+    accountReminder.textContent = username ? `Chatting as ${username}` : '';
     const order = switcher.order();
     const current = chat.getCurrentChannel();
     const position = current === null ? -1 : order.indexOf(current);

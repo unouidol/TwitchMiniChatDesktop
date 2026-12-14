@@ -18,6 +18,13 @@ export type TmcChatIpcController = {
    * Disconnects the current live chat client without sending messages.
    */
   readonly disconnectLive: () => TmcChatLiveStatus;
+
+  /**
+   * Sends one message the user chose in TMC's own UI (a Smart Catch ball), with
+   * the same account, channel and connection checks as the composer. Never
+   * retried or queued.
+   */
+  readonly sendUserMessage: (request: TmcSendChatMessageRequest) => Promise<TmcChatLiveStatus>;
 };
 
 /**
@@ -28,10 +35,12 @@ export function registerChatIpcHandlers(
   accountRegistry: TmcAccountSessionRegistry,
   decorateMessage: (message: TmcLiveChatMessage) => TmcLiveChatMessage = (message) => message,
   onMessageSent: (profileId: string, message: TmcLiveChatMessage) => Promise<void> = async () => undefined,
+  observeLiveMessage: (message: TmcLiveChatMessage) => void = () => undefined,
 ): TmcChatIpcController {
   let rendererSender: WebContents | null = null;
   const ircClient = new TmcTwitchIrcClient({
     onMessage: (message: TmcLiveChatMessage): void => {
+      observeLiveMessage(message);
       sendToRenderer(
         rendererSender,
         TMC_IPC_CHANNELS.CHAT_LIVE_MESSAGE,
@@ -90,39 +99,43 @@ export function registerChatIpcHandlers(
       request: TmcSendChatMessageRequest,
     ): Promise<TmcChatLiveStatus> => {
       assertLocalRenderer(event);
-      if (!request || typeof request.profileId !== 'string' || !request.profileId || request.profileId.length > 256 ||
-          typeof request.channel !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(request.channel) || typeof request.text !== 'string' || request.text.length > 2000 ||
-          (request.reply !== undefined && !readChatReply(request.reply))) throw new Error('Invalid chat message.');
       rendererSender = event.sender;
-
-      const session = accountRegistry.getActiveSession();
-
-      if (!session) {
-        throw new Error('Login required.');
-      }
-
-      if (session.profileId !== request.profileId) throw new Error('Chat account changed.');
-      if (ircClient.getConnectedUsername() !== session.username.toLowerCase()) {
-        throw new Error('Live chat connection required.');
-      }
-
-      const message = ircClient.sendMessage(request.channel, request.text, request.reply);
-      const decoratedMessage = decorateMessage(message);
-      sendToRenderer(
-        rendererSender,
-        TMC_IPC_CHANNELS.CHAT_LIVE_MESSAGE,
-        decoratedMessage,
-      );
-
-      try {
-        await onMessageSent(session.profileId, message);
-      } catch {
-        // The IRC write already happened; metadata failure must not invite resend.
-        console.warn('[TMC Emotes] Message sent, but post-send emote metadata could not be saved.');
-      }
-      return ircClient.getStatus();
+      return sendMessage(request);
     },
   );
+
+  async function sendMessage(request: TmcSendChatMessageRequest): Promise<TmcChatLiveStatus> {
+    if (!request || typeof request.profileId !== 'string' || !request.profileId || request.profileId.length > 256 ||
+        typeof request.channel !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(request.channel) || typeof request.text !== 'string' || request.text.length > 2000 ||
+        (request.reply !== undefined && !readChatReply(request.reply))) throw new Error('Invalid chat message.');
+
+    const session = accountRegistry.getActiveSession();
+
+    if (!session) {
+      throw new Error('Login required.');
+    }
+
+    if (session.profileId !== request.profileId) throw new Error('Chat account changed.');
+    if (ircClient.getConnectedUsername() !== session.username.toLowerCase()) {
+      throw new Error('Live chat connection required.');
+    }
+
+    const message = ircClient.sendMessage(request.channel, request.text, request.reply);
+    const decoratedMessage = decorateMessage(message);
+    sendToRenderer(
+      rendererSender,
+      TMC_IPC_CHANNELS.CHAT_LIVE_MESSAGE,
+      decoratedMessage,
+    );
+
+    try {
+      await onMessageSent(session.profileId, message);
+    } catch {
+      // The IRC write already happened; metadata failure must not invite resend.
+      console.warn('[TMC Emotes] Message sent, but post-send emote metadata could not be saved.');
+    }
+    return ircClient.getStatus();
+  }
 
   ipcMain.handle(
     TMC_IPC_CHANNELS.CHAT_GET_STATUS,
@@ -140,6 +153,7 @@ export function registerChatIpcHandlers(
 
       return ircClient.getStatus();
     },
+    sendUserMessage: sendMessage,
   };
 }
 

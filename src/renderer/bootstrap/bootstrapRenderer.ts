@@ -12,6 +12,7 @@ import { initializeLivePlayer } from '../player/initializeLivePlayer';
 import { initializeWelcome } from '../welcome/initializeWelcome';
 import { initializeNavigation } from '../navigation/initializeNavigation';
 import { initializeChannelSuggestions } from '../channels/initializeChannelSuggestions';
+import { initializeSmartCatch } from '../smartCatch/initializeSmartCatch';
 import type { TmcRendererPreloadApi } from '../TmcRendererPreloadApi';
 
 /**
@@ -46,6 +47,8 @@ export async function bootstrapRenderer(): Promise<void> {
   const suggestions = initializeChannelSuggestions(tmc, navigation.switcher);
   window.addEventListener('pagehide', () => { suggestions.dispose(); navigation.dispose(); }, { once: true });
   window.addEventListener('pagehide', () => chatController.dispose(), { once: true });
+  const smartCatch = initializeSmartCatch(tmc, () => chatController.getCurrentChannel(), readActiveAccountId);
+  window.addEventListener('pagehide', () => smartCatch.dispose(), { once: true });
 
   try {
     initializePcgPanel(tmc);

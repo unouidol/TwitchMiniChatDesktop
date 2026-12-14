@@ -149,6 +149,7 @@ function renderAccountList(
   for (const account of result.accounts) {
     const option = document.createElement('option');
     option.value = account.profileId;
+    option.dataset.username = account.username;
     option.textContent = account.isActive
       ? `${account.username} (active)`
       : account.username;

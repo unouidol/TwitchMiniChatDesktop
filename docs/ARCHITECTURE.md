@@ -611,6 +611,82 @@ not shown the retention, so the first estimate called it unconfirmed; only the
 real application did. The retainer of the abandoned views was not identified;
 the fix keeps and reuses or explicitly closes every view instead.
 
+## Smart Catch
+
+Port of the Android Quick Catch / Smart Catch panel (TwitchMiniChat `main-v5`
+at `f113c9b`): it suggests Poké Balls for the active PCG spawn and shows the
+account's ball counts. It observes and recommends; the user decides. One click
+on a ball sends exactly that one `!pokecatch …` command, through the
+composer's own checks (`TmcChatIpcController.sendUserMessage`: active account,
+channel, connected live chat), never retried or queued. The same holds for the
+two other commands of the panel, as on Android: `Buy` on Poké, Great and Ultra
+sends `!pokeshop <ball> <quantity>` (1–999) and adds the quantity to the
+shown count, and `Pokébuddy` sends `!pokebuddy`. Nothing is sent from a spawn,
+a timer, a refresh or an inventory read. The panel opens from the Poké Ball
+button next to the emote button, as an overlay on the bottom of the chat feed,
+so opening it does not shrink the chat.
+
+- **Spawn.** `TmcSmartCatchService` reads `A wild <name> appears` from
+  `pokemoncommunitygame` in live chat (any channel: PCG announces the same spawn
+  everywhere) and keeps it for 90 seconds, merging repeats like Android's
+  `SmartCatchSpawnMergePolicy`. History and push notifications are not sources
+  on the desktop.
+- **Pokémon data.** `src/main/smartCatch/smart-catch-pokemon.json` is generated
+  from the Android catalogs by `tools/generate-smart-catch-pokemon.mjs` and names
+  the Android commit and both inputs' SHA-256. Lookup is the canonical name, then
+  an alias owned by one entry only; a name not found still opens the panel with
+  the standard balls.
+- **Buddy.** `@<login> Buddy: <name> (Lvl N)` from the PCG bot, stored for the
+  account with that login, drives Friend Ball. Twitch emotes (from the message's
+  emote tags) and emoji are removed before reading the name; if the rest still
+  names no Pokémon, the longest run of words that does is used, so unmarked
+  third-party emote words around the name do not hide it.
+- **Scoring.** `src/shared/smartCatch/TmcSmartCatch.ts`, the same scores, time
+  windows and reason texts as Android `CatchBallRecommender`. Repeat Ball is
+  never suggested: it needs the Pokédex reading, not ported yet.
+- **Inventory.** `readPcgInventory` runs only on `Register inventory`. The main
+  process executes a read-only script in this account's PCG extension frames
+  (`https://*.ext-twitch.tv`, never `supervisor.`), with the Android probe's
+  selectors, and gets plain data back; the page gets no channel to TMC.
+  Unlike Android it requires the `Ball` heading instead of falling back to the
+  first item grid, because there is no separate tab scout to confirm the tab.
+  It reads twice, 1.5 s apart, and accepts only identical answers. The answer is
+  validated (names ending in "ball", bounded integer counts, at most 64 kinds).
+  Counts shown are registered minus thrown plus bought since, per account, in
+  `tmc-smart-catch.json`; registering again resets them. Data of accounts no
+  longer on the computer is dropped at the next start.
+- **Panel.** Two sections, as Android `QuickCatchMenuBuilder`: `Smart presets`
+  (spawn-specific balls with score > 0, without the basic, Great and Ultra balls,
+  Master/Cherish, or balls the registered inventory has none of) and
+  `User presets` (the enabled presets with a command, in the user's order;
+  recommendation reasons only shown under them). The panel closes with its `×`,
+  Escape, a click outside it, and after a throw was sent; it stays open after
+  `Buy` and `Pokébuddy`, which are usually followed by another click there.
+- **User presets.** `src/shared/smartCatch/TmcCatchPresets.ts` ports Android's
+  `CatchPresetStore` rules: the defaults until the user saves, at most 50,
+  blank rows dropped, a blank label becomes `Preset N`, the ball id normalized
+  (`!pokecatch` alone is the basic catch). Unlike Android, Repeat Ball is kept
+  out of user presets (defaults, editor, restore, and lists saved earlier): it
+  depends on the Pokédex and will be suggested by the Smart section once the
+  Pokédex is read. They are stored per account in
+  `tmc-smart-catch.json` and validated again in main on save; a malformed stored
+  list falls back to the defaults. The renderer sends only the preset id to
+  throw: main looks the command up and sends it only if the preset is still
+  there and enabled. The editor (`Edit presets` in the panel, or right-click on
+  the Poké Ball button, Android's long press) has search, `Enable all`, drag or
+  arrow-key reordering (refused while searching, so visible positions match the
+  saved order), enabled/label/command per row, count, `Buy` on Poké/Great/Ultra,
+  `Remove`, `Add`, `Pokébuddy`, `Restore presets` (asks first, then saves the
+  catalog defaults plus registered balls at once, as Android) and `Save`.
+  Opening it adds a preset for each registered ball no preset throws yet, and
+  hides context-driven balls (type, weight, speed, HP, evolution stage) that the
+  Smart section shows when they fit. Closing with unsaved changes asks
+  `Save` / `Discard` / `Cancel`. While it is open the PCG view is hidden like
+  for the other local dialogs.
+- **Pokédex list.** The game is the source of truth on both apps; the backend
+  may lag behind them. So the desktop never reads the dex list back from the
+  backend: it will read the Pokédex from PCG and only upload to it.
+
 ## Known gaps to address incrementally
 
 - Restores still run sequentially before window creation. The timeout is ten seconds

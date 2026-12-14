@@ -789,3 +789,61 @@ button:focus-visible, summary:focus-visible, select:focus-visible {
   background: rgba(124, 58, 237, 0.18);
   font-weight: 600;
 }
+
+/* Smart Catch panel (src/renderer/smartCatch/initializeSmartCatch.ts), above the composer like the emote picker */
+.tmc-smart-catch-toggle { display: inline-flex; align-items: center; justify-content: center; }
+.tmc-pokeball-icon { width: 18px; height: 18px; }
+/* Overlay on the bottom of the chat feed: opening it does not shrink the chat. */
+.tmc-smart-catch-panel {
+  position: absolute; left: 8px; right: 8px; bottom: 6px; z-index: 5;
+  max-height: min(420px, calc(100% - 12px)); overflow-y: auto;
+  padding: 8px 12px; border: 1px solid #334155; border-radius: 10px; background: #101827;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 55%);
+}
+.tmc-smart-catch-panel[hidden] { display: none; }
+.tmc-smart-catch-spawn { color: #f1f5f9; font-size: 13px; font-weight: 600; padding: 2px 4px 4px; }
+.tmc-smart-catch-buddy { display: flex; align-items: center; gap: 8px; }
+.tmc-smart-catch-group { padding: 6px 4px 2px; color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.tmc-smart-catch-note, .tmc-smart-catch-status { padding: 4px; color: #94a3b8; font-size: 11px; }
+.tmc-smart-catch-status:empty { display: none; }
+.tmc-smart-catch-rows { display: grid; gap: 2px; }
+.tmc-smart-catch-line { display: flex; align-items: stretch; gap: 4px; }
+.tmc-smart-catch-row {
+  flex: 1 1 auto; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 8px; border-radius: 6px;
+  color: #f1f5f9; background: transparent; text-align: left; cursor: pointer;
+}
+.tmc-smart-catch-row:hover:not(:disabled) { background: #1e293b; }
+.tmc-smart-catch-row:disabled { opacity: 0.5; cursor: default; }
+.tmc-smart-catch-row[data-highlight="quick"] { background: rgba(34, 197, 94, 0.14); }
+.tmc-smart-catch-row[data-highlight="timer"] { background: rgba(234, 179, 8, 0.14); }
+.tmc-smart-catch-name { font-size: 13px; }
+.tmc-smart-catch-count { color: #cbd5e1; font-size: 12px; }
+.tmc-smart-catch-reason { grid-column: 1 / -1; color: #94a3b8; font-size: 11px; }
+.tmc-smart-catch-reason:empty { display: none; }
+.tmc-smart-catch-buy { display: flex; align-items: center; gap: 4px; }
+.tmc-smart-catch-buy input { width: 4.5em; padding: 2px 4px; border: 1px solid #334155; border-radius: 4px; color: #f1f5f9; background: #0b1120; }
+.tmc-smart-catch-small { padding: 2px 8px; font-size: 11px; }
+.tmc-smart-catch-top { display: flex; align-items: center; gap: 6px; }
+.tmc-smart-catch-top .tmc-smart-catch-spawn { flex: 1; }
+.tmc-preset-editor { width: min(860px, calc(100vw - 40px)); max-height: calc(100vh - 40px); padding: 16px; border: 1px solid #39435b; border-radius: 14px; color: #edf0fa; background: #111827; }
+.tmc-preset-editor::backdrop { background: rgb(0 0 0 / 65%); }
+.tmc-preset-editor[open] { display: flex; flex-direction: column; gap: 8px; }
+.tmc-preset-editor [hidden] { display: none; }
+.tmc-preset-editor-header { display: flex; align-items: center; justify-content: space-between; }
+.tmc-preset-editor-header h2 { margin: 0; font-size: 16px; }
+.tmc-preset-editor-tools { display: flex; align-items: center; gap: 12px; }
+.tmc-preset-editor input:not([type="checkbox"]) { padding: 3px 6px; border: 1px solid #334155; border-radius: 4px; color: #f1f5f9; background: #0b1120; }
+.tmc-preset-editor-search { flex: 1; }
+.tmc-preset-editor-list { display: grid; gap: 3px; overflow-y: auto; min-height: 120px; }
+.tmc-preset-editor-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; background: #0f172a; }
+.tmc-preset-editor-dragging { opacity: 0.5; }
+.tmc-preset-editor-handle { padding: 0 4px; border: 0; color: #94a3b8; background: transparent; cursor: grab; font-size: 16px; }
+.tmc-preset-editor-handle:disabled { cursor: default; opacity: 0.3; }
+.tmc-preset-editor-label { width: 9em; }
+.tmc-preset-editor-command { flex: 1; min-width: 8em; }
+.tmc-preset-editor-empty { opacity: 0.5; }
+.tmc-preset-editor-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.tmc-preset-editor-confirm { display: flex; align-items: center; gap: 6px; padding: 8px; border: 1px solid #475569; border-radius: 8px; background: #1e293b; }
+.tmc-preset-editor-confirm p { flex: 1; margin: 0; font-size: 13px; }
+.tmc-chat-account-reminder { margin: 0; padding: 3px 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.14); color: #a5b4fc; font-size: 11px; }
+.tmc-chat-account-reminder[hidden] { display: none; }
