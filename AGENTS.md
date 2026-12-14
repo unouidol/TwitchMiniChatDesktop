@@ -225,7 +225,7 @@ when a check is removed, the rule becomes advisory and must say so.
 | PCG panels kept one per account, none leaked | `tests/e2e/memory.mjs` in the Windows E2E job |
 | Chat rows bounded | `tests/e2e/chat-cap.mjs` and `tests/chat-search.test.cjs` |
 | Release only from a reviewed draft of a `main` commit | `publish-release.yml` gate and checks |
-| Merge into `main` only with CI green on an up-to-date head | repository ruleset on `main` (once the maintainer creates it) |
+| Merge into `main` only with CI green on an up-to-date head; no deletion or force-push of `main` | ruleset `main: CI required, branch up to date` (id `29460299`), see `CONTRIBUTING.md` |
 | Manual test plan executed before publishing | review only |
 | Evidence and method rules | review only |
 | Tokens never reach the renderer, logs or fixtures | review only (no automated check) |
